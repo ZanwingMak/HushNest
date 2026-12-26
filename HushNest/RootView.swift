@@ -22,6 +22,7 @@ struct RestView: View {
     @EnvironmentObject private var store: RestStore
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .largeTitle) private var idleTimeSize = 80
     @State private var confirmConnection = false
     @State private var confirmSilent = false
     @State private var showDuration = false
@@ -90,10 +91,10 @@ struct RestView: View {
 
     private var header: some View {
         HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("HUSHNEST").font(.caption.weight(.semibold)).tracking(3).foregroundStyle(theme.accent)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("HUSHNEST").font(.caption.weight(.medium)).tracking(1.6).foregroundStyle(theme.accent)
                 Text(store.session == nil ? L("给自己，片刻安静。") : L("安心休息，慢慢来。"))
-                    .font(.title2.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                    .font(.title2.weight(.medium)).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
             Button { showGuide = true } label: {
@@ -116,7 +117,7 @@ struct RestView: View {
                             Text(store.hasHeadphones ? L("耳机已就绪") : L("尚未连接耳机")).font(.subheadline.weight(.semibold))
                                 .fixedSize(horizontal: false, vertical: true)
                             Text(store.hasHeadphones ? store.routeName : L("连接耳机，再安心休息"))
-                                .font(.caption).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                                .font(.footnote).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                                 .truncationMode(.middle)
                         }
                         Spacer(minLength: 0)
@@ -157,7 +158,8 @@ struct RestView: View {
                 Button { showDuration = true } label: {
                     VStack(spacing: 6) {
                         Text(store.preferences.seconds == 0 ? "\(store.preferences.minutes)" : String(format: "%02d:%02d", store.preferences.minutes, store.preferences.seconds))
-                            .font(.system(size: 88, weight: .light, design: .rounded)).minimumScaleFactor(0.5)
+                            .font(.system(size: idleTimeSize, weight: .light, design: .rounded)).monospacedDigit()
+                            .lineLimit(1).minimumScaleFactor(0.4)
                             .contentTransition(.numericText())
                             .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: store.preferences.durationSeconds)
                             .foregroundStyle(Palette.ink)
@@ -239,9 +241,10 @@ struct RestView: View {
             NestCard {
                 HStack(spacing: 16) {
                     Image(systemName: store.preferences.sleepSound.symbol).font(.title2).foregroundStyle(theme.accent)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("\(sleepTitle) → \(alarmTitle)").font(.headline)
-                        Text(L("助眠声音 · 渐强唤醒")).font(.caption).foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("\(sleepTitle) → \(alarmTitle)").font(.subheadline.weight(.medium))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(L("助眠声音 · 渐强唤醒")).font(.footnote).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Image(systemName: "slider.horizontal.3").foregroundStyle(.secondary)
@@ -256,7 +259,8 @@ struct RestView: View {
     private var reassurance: some View {
         Label(store.preferences.sleepSound == .none ? L("无助眠音：锁屏提醒无法保证") : L("手机不外放，断连即停止"),
               systemImage: store.preferences.sleepSound == .none ? "exclamationmark.circle" : "speaker.slash")
-            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .font(.footnote).foregroundStyle(.secondary).lineSpacing(2)
+            .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("rest.safety")
     }

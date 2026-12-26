@@ -9,13 +9,19 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+// TestNativeDesktopPrimaryActionsStayVisible 验证窄窗口和大字体不会挤掉开始按钮。
 func TestNativeDesktopPrimaryActionsStayVisible(t *testing.T) {
 	for _, size := range [][2]int{{1180, 840}, {1040, 850}, {600, 560}} {
-		a, _ := nativeFixture(t)
-		tt := ui.NewTester(a.render, size[0], size[1])
-		button, ok := tt.Find("开始休息")
-		if !ok || button.W <= 0 || button.H <= 0 || button.X < 0 || button.Y < 0 || button.X+button.W > float32(size[0]) || button.Y+button.H > float32(size[1]) {
-			t.Fatalf("start action clipped at %v: %+v", size, button)
+		for _, language := range languageIDs {
+			for _, large := range []bool{false, true} {
+				a, _ := nativeFixture(t)
+				a.preferences.Language, a.settings.LargeText = language, large
+				tt := ui.NewTester(a.render, size[0], size[1])
+				button, ok := tt.Find(a.t("开始休息"))
+				if !ok || button.W <= 0 || button.H <= 0 || button.X < 0 || button.Y < 0 || button.X+button.W > float32(size[0]) || button.Y+button.H > float32(size[1]) {
+					t.Fatalf("start action clipped at %v, language=%s, large=%t: %+v", size, language, large, button)
+				}
+			}
 		}
 	}
 }
