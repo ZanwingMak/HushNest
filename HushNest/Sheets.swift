@@ -57,8 +57,8 @@ struct SoundSheet: View {
                                 HStack(spacing: 12) {
                                 Image(systemName: sound.symbol).font(.title3).frame(width: 28)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(sound.title).font(.body).foregroundStyle(.primary)
-                                    Text(sound.subtitle).font(.footnote).foregroundStyle(.secondary)
+                                    Text(sound.title).font(.body).foregroundStyle(Palette.ink)
+                                    Text(sound.subtitle).font(.footnote).foregroundStyle(Palette.ink.opacity(0.65))
                                         .lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                                 }
                                 Spacer()
