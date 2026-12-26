@@ -6,6 +6,7 @@ async function expectReadableLayout(page: Page) {
   const problems = await page.evaluate(() => {
     const issues: string[] = [];
     if (document.documentElement.scrollWidth > innerWidth + 1) {
+      issues.push('page overflows horizontally');
       for (const element of document.querySelectorAll<HTMLElement>('main *,.nav-item')) {
         if (element.getBoundingClientRect().right > innerWidth + 1) issues.push(`overflows: ${element.className} ${element.textContent?.trim().slice(0, 60)}`);
       }
@@ -33,7 +34,9 @@ for (const language of ['zh-Hans', 'zh-Hant', 'en', 'ja', 'ko', 'es']) {
         localStorage.setItem('hushnest:preferences', JSON.stringify({ language, largeText, appearance: largeText ? 'dark' : 'light', duration: 43200 }));
         HTMLMediaElement.prototype.play = async function () {};
       }, { language, largeText });
+      const localized = page.waitForResponse(response => response.url().endsWith(`/locales/${language}.json`) && response.ok());
       await page.goto('/');
+      await localized;
       await expect(page.locator('html')).toHaveAttribute('lang', language);
       for (const width of [320, 768, 1280]) {
         await page.setViewportSize({ width, height: 900 });

@@ -4,6 +4,8 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -11,10 +13,28 @@ import (
 
 // TestNativeDesktopPrimaryActionsStayVisible 验证窄窗口和大字体不会挤掉开始按钮。
 func TestNativeDesktopPrimaryActionsStayVisible(t *testing.T) {
+	dictionaries := map[string]map[string]string{}
+	pattern := regexp.MustCompile(`("(?:\\.|[^"\\])*")\s*=\s*("(?:\\.|[^"\\])*");`)
+	for _, language := range languageIDs {
+		data, err := os.ReadFile(filepath.Join("..", "..", "HushNest", "Resources", language+".lproj", "Localizable.strings"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		dictionaries[language] = map[string]string{}
+		for _, match := range pattern.FindAllStringSubmatch(string(data), -1) {
+			key, keyError := strconv.Unquote(match[1])
+			value, valueError := strconv.Unquote(match[2])
+			if keyError != nil || valueError != nil {
+				t.Fatalf("invalid translation: %s", language)
+			}
+			dictionaries[language][key] = value
+		}
+	}
 	for _, size := range [][2]int{{1180, 840}, {1040, 850}, {600, 560}} {
 		for _, language := range languageIDs {
 			for _, large := range []bool{false, true} {
 				a, _ := nativeFixture(t)
+				a.dictionaries = dictionaries
 				a.preferences.Language, a.settings.LargeText = language, large
 				tt := ui.NewTester(a.render, size[0], size[1])
 				button, ok := tt.Find(a.t("开始休息"))

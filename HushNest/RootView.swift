@@ -93,12 +93,13 @@ struct RestView: View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("HUSHNEST").font(.caption.weight(.medium)).tracking(1.6).foregroundStyle(theme.accent)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 Text(store.session == nil ? L("给自己，片刻安静。") : L("安心休息，慢慢来。"))
                     .font(.title2.weight(.medium)).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
             Button { showGuide = true } label: {
-                Image(systemName: "questionmark.circle").font(.title3).frame(width: 44, height: 44)
+                Image(systemName: "questionmark.circle").font(.system(size: 20)).frame(width: 44, height: 44)
             }.accessibilityLabel(L("使用指南")).accessibilityIdentifier("guide.open")
         }
     }
