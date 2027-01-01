@@ -102,15 +102,15 @@ func (a *nativeApp) theme(c *ui.Context) *ui.Theme {
 			t.Font = "Malgun Gothic"
 		}
 	}
-	accent := map[string]string{"pine": "#39755c", "ocean": "#426f8c", "dusk": "#78608e", "rose": "#a26377"}[a.settings.Theme]
+	accent := map[string]string{"pine": "#195e4f", "ocean": "#235b78", "dusk": "#69507e", "rose": "#8b455b"}[a.settings.Theme]
 	if t.Dark {
 		t.Background, t.Surface, t.Border = ui.Hex("#17201c"), ui.Hex("#202c25"), ui.Hex("#344239")
 		t.Text, t.TextMuted = ui.Hex("#e7eee5"), ui.Hex("#9aaa9d")
 		accent = map[string]string{"pine": "#8fc5a0", "ocean": "#95c4dc", "dusk": "#c4addd", "rose": "#e1a5b9"}[a.settings.Theme]
 		t.AccentText = ui.Hex("#17251c")
 	} else {
-		t.Background, t.Surface, t.Border = ui.Hex("#f7f8f4"), ui.Hex("#ffffff"), ui.Hex("#e5e9e1")
-		t.Text, t.TextMuted = ui.Hex("#2b3a30"), ui.Hex("#626f63")
+		t.Background, t.Surface, t.Border = ui.Hex("#f6f5ef"), ui.Hex("#fffefa"), ui.Hex("#e1e2d9")
+		t.Text, t.TextMuted = ui.Hex("#193930"), ui.Hex("#626f63")
 		t.Warning = ui.Hex("#9a6b2a")
 		t.AccentText = ui.Hex("#ffffff")
 	}
@@ -136,6 +136,8 @@ func (a *nativeApp) render(c *ui.Context) {
 	}
 	if a.snapshot.Session != nil {
 		c.After(time.Second)
+	} else if a.page == "rest" && a.mode == "countdown" {
+		c.After(time.Minute - time.Duration(time.Now().Second()+a.preferences.Duration%60)%60*time.Second)
 	}
 	width, _ := c.Size()
 	compact := width < 900
@@ -147,7 +149,7 @@ func (a *nativeApp) render(c *ui.Context) {
 		if compact {
 			padding = 20
 		}
-		ui.Column(c).Grow(1).MinWidth(0).Padding(padding).Gap(22).Children(func() {
+		ui.Column(c).Grow(1).MinWidth(0).Padding(padding).Gap(18).Children(func() {
 			if compact {
 				a.compactNavigation(c)
 			}
@@ -183,17 +185,14 @@ var nestPages = []soundChoice{{"rest", "休息"}, {"library", "我的声音"}, {
 // sidebar 从应用元数据读取版本，保持侧栏显示与实际安装包一致。
 func (a *nativeApp) sidebar(c *ui.Context) {
 	t := c.Theme()
-	background := ui.Hex("#edf0e8")
+	background := ui.Hex("#eeeee6")
 	if t.Dark {
 		background = ui.Hex("#1c2720")
 	}
 	ui.Column(c).Width(186).Shrink(0).Padding(28, 18).Gap(32).Background(background).Children(func() {
 		ui.Row(c).Gap(10).Padding(0, 10).Children(func() {
 			ui.Box(c).Size(34, 34).Center().Radius(12).Background(t.Accent).Children(func() { nestIcon(c, "rest", 21, t.AccentText) })
-			ui.Column(c).Gap(2).Children(func() {
-				nestText(c, "HushNest").FontSize(a.textSize(18)).FontWeight(650).LetterSpacing(-.5)
-				nestText(c, a.t("片刻安静")).FontSize(a.textSize(12)).TextColor(t.TextMuted)
-			})
+			nestText(c, "HushNest").FontSize(a.textSize(17)).FontWeight(600).LetterSpacing(-.5)
 		})
 		ui.Column(c).Gap(7).Children(func() {
 			for _, page := range nestPages {
@@ -202,8 +201,7 @@ func (a *nativeApp) sidebar(c *ui.Context) {
 		})
 		ui.Spacer(c)
 		ui.Column(c).Gap(12).Padding(0, 10).Children(func() {
-			nestIcon(c, "history", 24, t.Accent.Alpha(.6))
-			nestText(c, a.t("每一次停下，都是照顾自己。")).FontSize(a.textSize(13)).LineHeight(1.8).TextColor(t.TextMuted)
+			nestText(c, a.t("免费 · 无广告 · 无订阅 · 数据仅在本机")).FontSize(a.textSize(12)).TextColor(t.TextMuted)
 			nestText(c, "HUSHNEST  /  "+mygo.App.Version()).FontSize(a.textSize(12)).LetterSpacing(.8).TextColor(t.TextMuted)
 		})
 	})
@@ -243,15 +241,11 @@ func (a *nativeApp) compactNavigation(c *ui.Context) {
 // pageHeading 以紧凑标题和邻近说明建立页面层级。
 func (a *nativeApp) pageHeading(c *ui.Context, compact bool) {
 	t := c.Theme()
-	title := map[string]string{"rest": "给自己，片刻安静。", "library": "我的声音", "history": "休息足迹", "settings": "按你的节奏"}[a.page]
-	subtitle := map[string]string{"rest": "放下忙碌，让身心慢慢归位。", "library": "把喜欢的声音，留给安静的时刻。", "history": "每次停下来，都在好好照顾自己。", "settings": "让每一次休息，都更适合你。"}[a.page]
+	title := map[string]string{"rest": "好好休息", "library": "我的声音", "history": "休息足迹", "settings": "设置"}[a.page]
 	ui.Row(c).Gap(16).Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
-			nestText(c, a.t(title)).FontSize(a.textSize(28)).FontWeight(600).LineHeight(1.25)
-			nestText(c, a.t(subtitle)).FontSize(a.textSize(13)).TextColor(t.TextMuted)
-		})
+		nestText(c, a.t(title)).Grow(1).MinWidth(0).FontSize(a.textSize(26)).FontWeight(600).LineHeight(1.25)
 		if !compact {
-			ui.Row(c).Gap(6).Padding(7, 10).Radius(20).Background(t.Accent.Alpha(.055)).Children(func() {
+			ui.Row(c).Gap(6).Padding(7, 0).Children(func() {
 				nestIcon(c, "shield", 13, t.Accent)
 				nestText(c, a.t("仅在本机")).FontSize(a.textSize(12)).TextColor(t.Accent)
 			})
@@ -262,7 +256,7 @@ func (a *nativeApp) pageHeading(c *ui.Context, compact bool) {
 // card 用外部留白和标题间距表达内容归属。
 func (a *nativeApp) card(c *ui.Context, title string, content func()) {
 	t := c.Theme()
-	ui.Column(c).Padding(18).Gap(16).Radius(16).Background(t.Surface).Border(1, t.Border.Alpha(.8)).Children(func() {
+	ui.Column(c).Padding(18).Gap(16).Radius(14).Background(t.Surface).Border(1, t.Border).Children(func() {
 		if title != "" {
 			nestText(c, a.t(title)).FontSize(a.textSize(15)).FontWeight(600)
 		}
@@ -293,107 +287,107 @@ func (a *nativeApp) restPage(c *ui.Context) {
 	}
 }
 
+// drawDial 用统一的表盘坐标绘制刻度、剩余进度与日落山景。
+func drawDial(p *ui.Painter, r ui.Rect, t *ui.Theme, fraction float64) {
+	scale := r.W / 300
+	cx, cy := r.X+r.W/2, r.Y+r.H/2
+	gold := ui.Hex("#eb9945")
+	p.FillPath((&ui.Path{}).Circle(cx, cy, 145*scale), t.Surface)
+	p.StrokePath((&ui.Path{}).Circle(cx, cy, 145*scale), 2, t.Accent.Alpha(.16))
+	for i := 0; i < 60; i++ {
+		angle := float64(i) * math.Pi / 30
+		dx, dy := scale*float32(math.Cos(angle)), scale*float32(math.Sin(angle))
+		inner, weight, opacity := float32(131), float32(1), float32(.38)
+		if i%5 == 0 {
+			inner, weight, opacity = 125, 2, .8
+		}
+		p.Line(cx+136*dx, cy+136*dy, cx+inner*dx, cy+inner*dy, weight, t.Accent.Alpha(opacity))
+	}
+	var arc ui.Path
+	var x, y float32
+	for i := 0; i <= 160; i++ {
+		angle := 2 * math.Pi * fraction * float64(i) / 160
+		x, y = cx+145*scale*float32(math.Sin(angle)), cy-145*scale*float32(math.Cos(angle))
+		if i == 0 {
+			arc.MoveTo(x, y)
+		} else {
+			arc.LineTo(x, y)
+		}
+	}
+	p.StrokePath(&arc, 2, t.Accent)
+	p.FillPath((&ui.Path{}).Circle(x, y, 5*scale), gold)
+	p.Clip(ui.Rect{X: r.X + 30*scale, Y: r.Y + 30*scale, W: 240 * scale, H: 240 * scale}, 120*scale, func() {
+		p.FillPath((&ui.Path{}).Circle(cx+16*scale, cy+53*scale, 18*scale), gold)
+		for _, ridge := range [][4]float32{{201, 160, 242, .22}, {215, 262, 153, .46}, {236, 182, 286, .85}} {
+			h := r.Y + ridge[0]*scale
+			path := (&ui.Path{}).MoveTo(r.X+30*scale, h).
+				QuadTo(r.X+75*scale, r.Y+ridge[1]*scale, cx, h).
+				QuadTo(r.X+223*scale, r.Y+ridge[2]*scale, r.X+270*scale, h).
+				LineTo(r.X+270*scale, r.Y+275*scale).LineTo(r.X+30*scale, r.Y+275*scale).Close()
+			p.FillPath(path, t.Surface.Mix(t.Accent, ridge[3]))
+		}
+	})
+}
+
 // timerPanel 突出稳定的倒计时数字，并让状态与说明保持可读。
 func (a *nativeApp) timerPanel(c *ui.Context) {
 	t := c.Theme()
 	_, height := c.Size()
 	short := height < 700
-	dialSize, panelPadding, panelGap := float32(280), float32(28), float32(22)
+	dialSize, panelPadding, panelGap := float32(322), float32(20), float32(18)
 	if short {
-		dialSize, panelPadding, panelGap = 190, 16, 10
+		dialSize, panelPadding, panelGap = 214, 10, 10
 	}
 	session := a.snapshot.Session
 	remaining, fraction := float64(a.preferences.Duration), 1.0
-	heading := "这一刻，只属于你"
+	heading := "倒计时"
+	if a.mode == "clock" {
+		heading = "指定时间"
+	}
 	if session != nil {
 		remaining = session.remaining(time.Now().UnixMilli())
 		fraction = min(1, remaining/float64(session.Duration))
-		heading = map[SessionPhase]string{PhaseResting: "安心休息，慢慢来。", PhasePaused: "休息已暂停", PhaseBlocked: "提醒已中断", PhaseRinging: "休息好啦，慢慢醒来"}[session.Phase]
-	}
-	background, ending := ui.Hex("#eff3e9"), ui.Hex("#f8faf5")
-	if t.Dark {
-		background = ui.Hex("#25372b")
-		ending = ui.Hex("#213027")
+		heading = map[SessionPhase]string{PhaseResting: "好好休息", PhasePaused: "休息已暂停", PhaseBlocked: "提醒已中断", PhaseRinging: "时间到了"}[session.Phase]
 	}
 	ui.Column(c).Gap(0).MinWidth(0).Children(func() {
-		ui.Column(c).Padding(panelPadding, 20).Gap(panelGap).Radius(22).Gradient(background, ending, 115).AlignItems(ui.Center).Children(func() {
-			ui.Row(c).Gap(6).Children(func() {
-				nestIcon(c, "rest", 14, t.Accent)
-				nestText(c, a.t(heading)).FontSize(a.textSize(13)).TextColor(t.Accent)
-			})
+		ui.Column(c).Padding(panelPadding, 12).Gap(panelGap).AlignItems(ui.Center).Children(func() {
 			ui.Box(c).Size(dialSize, dialSize).Center().Draw(func(p *ui.Painter, r ui.Rect) {
-				cx, cy := r.X+r.W/2, r.Y+r.H/2
-				radius := r.W/2 - 14
-				p.FillPath((&ui.Path{}).Circle(cx, cy, radius-13), t.Surface.Alpha(.36))
-				p.StrokePath((&ui.Path{}).Circle(cx, cy, radius), 3, t.Accent.Alpha(.1))
-				for i := 0; i < 60; i++ {
-					angle := float64(i)*math.Pi/30 - math.Pi/2
-					length := float32(2)
-					if i%5 == 0 {
-						length = 5
-					}
-					outer := radius - 13
-					inner := outer - length
-					p.Line(cx+outer*float32(math.Cos(angle)), cy+outer*float32(math.Sin(angle)), cx+inner*float32(math.Cos(angle)), cy+inner*float32(math.Sin(angle)), 1, t.Accent.Alpha(.22))
-				}
-				var arc ui.Path
-				for i := 0; i <= 160; i++ {
-					angle := -math.Pi/2 + 2*math.Pi*fraction*float64(i)/160
-					x, y := cx+radius*float32(math.Cos(angle)), cy+radius*float32(math.Sin(angle))
-					if i == 0 {
-						arc.MoveTo(x, y)
-					} else {
-						arc.LineTo(x, y)
-					}
-				}
-				p.StrokePath(&arc, 3, t.Accent.Alpha(.8))
+				drawDial(p, r, t, fraction)
 			}).Children(func() {
-				ui.Column(c).AlignItems(ui.Center).Gap(10).Children(func() {
-					label := "倒计时"
-					if a.mode == "clock" {
-						label = "唤醒时间"
-					}
-					nestText(c, a.t(label)).FontSize(a.textSize(12)).TextColor(t.TextMuted)
+				ui.Column(c).AlignItems(ui.Center).Padding(0, 0, dialSize*.17, 0).Gap(2).Children(func() {
+					nestText(c, a.t(heading)).MaxWidth(dialSize * .66).TextAlign(ui.Center).FontSize(a.textSize(13)).TextColor(t.Accent)
 					text := clockText(remaining)
 					if session == nil && a.mode == "clock" {
 						text = a.target.Format("15:04")
 					}
-					size := float32(58)
-					if short {
-						size = 44
-					}
+					size := dialSize * .21
 					if len(text) > 5 {
-						size = 43
-						if short {
-							size = 31
-						}
+						size = dialSize * .146
 					}
-					if session != nil && session.Phase == PhaseRinging {
-						text = a.t("时间到了")
-						size = 32
-					}
-					nestText(c, text).Font("Segoe UI, system-ui").FontFeatures("tnum").FontSize(size).FontWeight(350).LetterSpacing(-1)
-					wake := time.Now().Add(time.Duration(remaining) * time.Second).Format("15:04")
-					if session == nil && a.mode == "clock" {
-						wake = a.target.Format("15:04")
-					}
-					if session != nil {
-						wake = time.UnixMilli(session.Deadline).Local().Format("15:04")
-					}
-					ui.Row(c).Gap(5).Children(func() {
-						nestIcon(c, "bell", 12, t.TextMuted)
-						nestText(c, wake+"  "+a.t("轻轻唤醒")).FontSize(a.textSize(12)).TextColor(t.TextMuted)
-					})
+					nestText(c, text).Font("Segoe UI, system-ui").FontFeatures("tnum").FontSize(size).LineHeight(1.1).FontWeight(350).LetterSpacing(-1)
 				})
 			})
+			wake := time.Now().Add(time.Duration(remaining) * time.Second).Format("15:04")
+			if session == nil && a.mode == "clock" {
+				wake = a.target.Format("15:04")
+			}
+			if session != nil {
+				wake = time.UnixMilli(session.Deadline).Local().Format("15:04")
+			}
+			if session == nil || session.Phase == PhaseResting {
+				ui.Row(c).Gap(5).Children(func() {
+					nestIcon(c, "bell", 14, t.TextMuted)
+					nestText(c, wake+"  "+a.t("轻轻唤醒")).FontSize(a.textSize(14)).TextColor(t.TextMuted)
+				})
+			}
 			if session == nil {
 				ui.Row(c).Gap(6).Wrap().Justify(ui.Center).MaxWidth(330).Children(func() {
 					for _, duration := range a.settings.Presets {
-						button := nestButton(c.Key(duration), clockText(float64(duration))).Height(32).Padding(0, 12).Radius(16).FontSize(a.textSize(12)).Border(0, ui.Transparent).Background(t.Surface.Alpha(.65)).Disabled(a.busy)
-						if duration == a.preferences.Duration {
-							button.Background(t.Accent.Alpha(.12)).TextColor(t.Accent)
+						button := nestButton(c.Key(duration), clockText(float64(duration))).Height(38).Padding(0, 12).Radius(9).FontSize(a.textSize(12)).Border(0, ui.Transparent).Background(t.Surface.Alpha(.65)).Disabled(a.busy)
+						if a.mode == "countdown" && duration == a.preferences.Duration {
+							button.Background(t.Accent).TextColor(t.AccentText)
 						}
-						button.OnClick(func() { a.setDuration(duration); a.changed() })
+						button.OnClick(func() { a.mode = "countdown"; a.setDuration(duration); a.changed() })
 					}
 				})
 			}
@@ -410,8 +404,6 @@ func (a *nativeApp) timerPanel(c *ui.Context) {
 			}
 			if a.busy {
 				nestText(c, a.t("正在准备…")).FontSize(a.textSize(12)).TextColor(t.TextMuted)
-			} else {
-				nestText(c, a.t("助眠声音 · 渐强唤醒")).FontSize(a.textSize(12)).TextColor(t.TextMuted)
 			}
 		})
 		ui.Row(c).Gap(6).Padding(12, 6, 0, 6).Justify(ui.Center).Children(func() {
@@ -427,7 +419,7 @@ func (a *nativeApp) timerActions(c *ui.Context) {
 	s := a.snapshot.Session
 	ui.Column(c).AlignItems(ui.Center).Gap(10).Children(func() {
 		if s == nil {
-			nestPrimaryButton(c, "").Label(a.t("开始休息")).Height(46).Width(236).Radius(23).Gap(10).Justify(ui.Center).Disabled(a.busy).Children(func() {
+			nestPrimaryButton(c, "").Label(a.t("开始休息")).Height(46).Width(270).Radius(12).Gap(10).Justify(ui.Center).Disabled(a.busy).Children(func() {
 				nestIcon(c, "play", 15, t.AccentText)
 				nestText(c, a.t("开始休息")).FontSize(a.textSize(15)).FontWeight(500)
 			}).OnClick(a.begin)
@@ -439,7 +431,7 @@ func (a *nativeApp) timerActions(c *ui.Context) {
 			if s.Phase == PhaseRinging {
 				label, action = a.t("再休息 %@ 分钟", a.preferences.SnoozeMinutes), "snooze"
 			}
-			nestPrimaryButton(c, a.t(label)).Height(44).MaxWidth(300).Radius(22).Disabled(a.busy).OnClick(func() { a.command(action, 0, "") })
+			nestPrimaryButton(c, a.t(label)).Height(44).MaxWidth(300).Radius(12).Disabled(a.busy).OnClick(func() { a.command(action, 0, "") })
 			nestButton(c, a.t("结束休息")).Background(ui.Transparent).Border(0, ui.Transparent).FontSize(a.textSize(13)).TextColor(t.TextMuted).Disabled(a.busy).OnClick(func() {
 				if a.ask("结束这次休息？", "结束休息") {
 					a.command("stop", 0, "")
@@ -484,7 +476,7 @@ func (a *nativeApp) routeControls(c *ui.Context) {
 
 // durationControls 把提醒方式、时间输入与预设分组呈现。
 func (a *nativeApp) durationControls(c *ui.Context) {
-	a.card(c, "按你的节奏", func() {
+	a.card(c, "提醒方式", func() {
 		t := c.Theme()
 		ui.Row(c).Gap(4).Padding(3).Radius(9).Background(t.Accent.Alpha(.045)).Children(func() {
 			for _, mode := range []soundChoice{{"countdown", "倒计时"}, {"clock", "指定时间"}} {
@@ -775,7 +767,7 @@ func (a *nativeApp) settingsPage(c *ui.Context) {
 	a.card(c, "心情与色彩", func() {
 		ui.Row(c).Gap(12).Wrap().Children(func() {
 			for _, choice := range []soundChoice{{"pine", "松林"}, {"ocean", "海湾"}, {"dusk", "暮紫"}, {"rose", "玫瑰"}} {
-				color := map[string]string{"pine": "#39755c", "ocean": "#426f8c", "dusk": "#78608e", "rose": "#a26377"}[choice.id]
+				color := map[string]string{"pine": "#195e4f", "ocean": "#235b78", "dusk": "#69507e", "rose": "#8b455b"}[choice.id]
 				button := nestButton(c.Key(choice.id), "").Label(a.t(choice.name)).Gap(9).Padding(9, 15).Border(1, t.Border).Background(t.Background).Disabled(a.busy)
 				if a.settings.Theme == choice.id {
 					button.Border(1, t.Accent).Background(t.Accent.Alpha(.07))
