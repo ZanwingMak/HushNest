@@ -126,9 +126,11 @@ struct RestView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(store.hasHeadphones ? L("耳机已就绪") : L("尚未连接耳机")).font(.subheadline.weight(.semibold))
                                 .fixedSize(horizontal: false, vertical: true)
-                            Text(store.hasHeadphones ? store.routeName : L("连接耳机，再安心休息"))
-                                .font(.footnote).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                                .truncationMode(.middle)
+                            if store.hasHeadphones || !showHelp {
+                                Text(store.hasHeadphones ? store.routeName : L("连接耳机，再安心休息"))
+                                    .font(.footnote).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                                    .truncationMode(.middle)
+                            }
                         }
                         Spacer(minLength: 0)
                     }.frame(minHeight: 44)
