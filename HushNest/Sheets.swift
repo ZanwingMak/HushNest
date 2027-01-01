@@ -57,8 +57,9 @@ struct SoundSheet: View {
                                 HStack(spacing: 12) {
                                 Image(systemName: sound.symbol).font(.title3).frame(width: 28)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(sound.title).foregroundStyle(.primary)
-                                    Text(sound.subtitle).font(.caption).foregroundStyle(.secondary)
+                                    Text(sound.title).font(.body).foregroundStyle(Palette.ink)
+                                    Text(sound.subtitle).font(.footnote).foregroundStyle(Palette.ink.opacity(0.65))
+                                        .lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                                 }
                                 Spacer()
                                 if store.preferences.sleepSound == sound { Image(systemName: "checkmark.circle.fill") }
@@ -97,10 +98,10 @@ struct SoundSheet: View {
                     #endif
                     Toggle(L("持续响铃，直到手动停止"), isOn: $store.preferences.repeatAlarm).accessibilityIdentifier("alarm.repeat")
                     Text(L("开启后铃声会一直重复，直到结束或稍后提醒。耳机断开或音频中断时停止；关闭时最多提醒 3 分钟。"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(.secondary).lineSpacing(3)
                     Toggle(L("唤醒时震动"), isOn: $store.preferences.vibrationEnabled).accessibilityIdentifier("alarm.vibration")
                     Text(L("震动由 iPhone 提供，受系统触感设置影响；锁屏及无助眠音挂起时不能保证震动。"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(.secondary).lineSpacing(3)
                     Stepper(LF("稍后提醒 %@ 分钟", String(describing: store.preferences.snoozeMinutes)), value: $store.preferences.snoozeMinutes, in: 1...30)
                         .accessibilityIdentifier("snooze.stepper")
                 } header: { Text(L("到点时，按你的方式醒来")) } footer: {
@@ -143,7 +144,7 @@ struct GuideSheet: View {
                     NestCard {
                         Label(L("请了解系统限制"), systemImage: "info.circle").font(.headline)
                         Text(L("这不是系统闹钟。强制关闭应用、手机重启、耳机没电、来电或其他音频中断都可能使提醒停止。静默通知只是文字提示，不会外放铃声，也不能替代耳机提醒。"))
-                            .font(.subheadline).foregroundStyle(.secondary).padding(.top, 8)
+                            .font(.subheadline).foregroundStyle(.secondary).lineSpacing(4).padding(.top, 8)
                     }
                 }.padding(24)
             }.background(theme.background).navigationTitle(L("使用指南")).navigationBarTitleDisplayMode(.inline)
@@ -155,9 +156,10 @@ struct GuideSheet: View {
     private func guideRow(_ number: String, _ title: String, _ detail: String) -> some View {
         HStack(alignment: .top, spacing: 16) {
             Text(number).font(.subheadline.monospaced().weight(.semibold)).foregroundStyle(theme.accent).padding(.top, 3)
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.headline)
-                Text(detail).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(detail).font(.subheadline).foregroundStyle(.secondary).lineSpacing(4)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

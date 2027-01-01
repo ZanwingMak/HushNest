@@ -22,6 +22,7 @@ struct RestView: View {
     @EnvironmentObject private var store: RestStore
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .largeTitle) private var idleTimeSize = 54
     @State private var confirmConnection = false
     @State private var confirmSilent = false
     @State private var showDuration = false
@@ -41,25 +42,33 @@ struct RestView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    header
-                    routeCard
-                    #if DEBUG
-                    if store.isTesting && store.session == nil {
-                        Button(L("3 秒无声测试")) { store.start(duration: 3) }
-                            .frame(minHeight: 44).accessibilityIdentifier("test.quickStart")
-                    }
-                    #endif
-                    if let session = store.session { activeTimer(session) } else { idleTimer }
-                    if store.session == nil { configuration }
-                    if let session = store.session, session.phase == .blocked {
-                        Label(session.reason ?? L("请检查耳机后手动恢复。"), systemImage: "pause.circle")
-                            .accessibilityIdentifier("session.interruption")
-                            .font(.subheadline).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(20).background(.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 20))
-                    }
-                }.padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 20)
+            GeometryReader { geometry in
+                let height = geometry.size.height
+                let compact = height < 545 && !typeSize.isAccessibilitySize
+                ScrollView {
+                    VStack(spacing: compact ? 8 : 12) {
+                        if !compact { header }
+                        routeCard(showHelp: compact)
+                        #if DEBUG
+                        if store.isTesting && store.session == nil {
+                            Button(L("3 秒无声测试")) { store.start(duration: 3) }
+                                .frame(minHeight: 44).accessibilityIdentifier("test.quickStart")
+                        }
+                        #endif
+                        if let session = store.session {
+                            activeTimer(session, diameter: min(300, max(200, height - (compact ? 164 : 220))))
+                        } else {
+                            idleTimer(diameter: min(248, max(186, height - (compact ? 280 : 342))))
+                        }
+                        if store.session == nil { configuration }
+                        if let session = store.session, session.phase == .blocked {
+                            Label(session.reason ?? L("请检查耳机后手动恢复。"), systemImage: "pause.circle")
+                                .accessibilityIdentifier("session.interruption")
+                                .font(.subheadline).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(20).background(.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 20))
+                        }
+                    }.padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 20)
+                }
             }
             .background(theme.background)
             .safeAreaInset(edge: .bottom, spacing: 0) { controls }
@@ -90,19 +99,21 @@ struct RestView: View {
 
     private var header: some View {
         HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("HUSHNEST").font(.caption.weight(.semibold)).tracking(3).foregroundStyle(theme.accent)
-                Text(store.session == nil ? L("给自己，片刻安静。") : L("安心休息，慢慢来。"))
-                    .font(.title2.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
-            }
+            Label("HushNest", systemImage: "moon.stars")
+                .font(.title2.weight(.semibold)).foregroundStyle(theme.accent)
             Spacer(minLength: 8)
-            Button { showGuide = true } label: {
-                Image(systemName: "questionmark.circle").font(.title3).frame(width: 44, height: 44)
-            }.accessibilityLabel(L("使用指南")).accessibilityIdentifier("guide.open")
+            guideButton
         }
     }
 
-    private var routeCard: some View {
+    private var guideButton: some View {
+        Button { showGuide = true } label: {
+            Image(systemName: "questionmark.circle").font(.system(size: 20)).frame(width: 44, height: 44)
+        }.accessibilityLabel(L("使用指南")).accessibilityIdentifier("guide.open")
+    }
+
+    /// 小屏把帮助入口移到耳机栏，优先为计时和声音控件留出高度。
+    private func routeCard(showHelp: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 4) {
                 Button {
@@ -115,9 +126,11 @@ struct RestView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(store.hasHeadphones ? L("耳机已就绪") : L("尚未连接耳机")).font(.subheadline.weight(.semibold))
                                 .fixedSize(horizontal: false, vertical: true)
-                            Text(store.hasHeadphones ? store.routeName : L("连接耳机，再安心休息"))
-                                .font(.caption).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                                .truncationMode(.middle)
+                            if store.hasHeadphones || !showHelp {
+                                Text(store.hasHeadphones ? store.routeName : L("连接耳机，再安心休息"))
+                                    .font(.footnote).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                                    .truncationMode(.middle)
+                            }
                         }
                         Spacer(minLength: 0)
                     }.frame(minHeight: 44)
@@ -127,6 +140,7 @@ struct RestView: View {
                         Image(systemName: "link").frame(width: 44, height: 44)
                     }.accessibilityLabel(L("已戴上耳机？尝试连接")).accessibilityIdentifier("connection.open")
                 }
+                if showHelp { guideButton }
                 RoutePicker().frame(width: 44, height: 44).accessibilityLabel(L("选择耳机输出"))
             }
             if let message = store.connectionMessage, !store.hasHeadphones {
@@ -146,32 +160,41 @@ struct RestView: View {
             .accessibilityIdentifier("route.card")
     }
 
-    private var idleTimer: some View {
-        VStack(spacing: 14) {
-            Text(clockMode ? L("在这个时间轻轻醒来") : L("这一刻，只属于你"))
-                .font(.subheadline).foregroundStyle(.secondary)
-            if clockMode {
-                        DatePicker(L("唤醒时间"), selection: $targetTime, displayedComponents: .hourAndMinute)
-                            .labelsHidden().datePickerStyle(.wheel).frame(maxHeight: 150).accessibilityIdentifier("clock.picker")
-            } else {
-                Button { showDuration = true } label: {
-                    VStack(spacing: 6) {
-                        Text(store.preferences.seconds == 0 ? "\(store.preferences.minutes)" : String(format: "%02d:%02d", store.preferences.minutes, store.preferences.seconds))
-                            .font(.system(size: 88, weight: .light, design: .rounded)).minimumScaleFactor(0.5)
-                            .contentTransition(.numericText())
-                            .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: store.preferences.durationSeconds)
-                            .foregroundStyle(Palette.ink)
-                        HStack(spacing: 5) {
-                            Text(store.preferences.seconds == 0 ? L("分钟") : L("分 : 秒")).font(.subheadline)
-                            Image(systemName: "pencil").font(.caption)
-                        }.foregroundStyle(.secondary)
-                    }.frame(maxWidth: .infinity).padding(.vertical, 12)
-                }.buttonStyle(.plain).accessibilityIdentifier("duration.edit")
-            }
+    private var durationLabel: some View {
+        VStack(spacing: 2) {
+            Text(store.preferences.seconds == 0 ? "\(store.preferences.minutes)" : String(format: "%02d:%02d", store.preferences.minutes, store.preferences.seconds))
+                .font(.system(size: idleTimeSize, weight: .light)).monospacedDigit()
+                .lineLimit(1).minimumScaleFactor(0.4)
+                .contentTransition(.numericText())
+                .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: store.preferences.durationSeconds)
+                .foregroundStyle(theme.accent)
+            HStack(spacing: 5) {
+                Text(store.preferences.seconds == 0 ? L("分钟") : L("分 : 秒")).font(.subheadline)
+                Image(systemName: "pencil").font(.caption)
+            }.foregroundStyle(.secondary)
+        }
+    }
+
+    /// 按可用高度缩放表盘，为小屏的预设按钮和固定安全提示留出空间。
+    private func idleTimer(diameter: CGFloat) -> some View {
+        VStack(spacing: diameter < 215 ? 8 : 12) {
             Picker(L("提醒方式"), selection: $clockMode) {
                 Text(L("倒计时")).tag(false)
                 Text(L("指定时间")).tag(true)
             }.pickerStyle(.segmented).accessibilityIdentifier("schedule.mode")
+            if clockMode {
+                DatePicker(L("唤醒时间"), selection: $targetTime, displayedComponents: .hourAndMinute)
+                    .labelsHidden().datePickerStyle(.wheel).frame(maxHeight: 150).accessibilityIdentifier("clock.picker")
+            } else {
+                Button { showDuration = true } label: {
+                    if typeSize.isAccessibilitySize {
+                        durationLabel
+                    } else {
+                        RestDial().frame(width: diameter, height: diameter)
+                            .overlay { durationLabel.padding(.horizontal, diameter * 0.16).padding(.bottom, diameter * 0.23) }
+                    }
+                }.buttonStyle(.plain).accessibilityIdentifier("duration.edit")
+            }
             if clockMode {
                 Text(LF("下一次 %@ · %@ 分钟后", String(describing: targetTime.formatted(date: .omitted, time: .shortened)), String(describing: Int(ceil(selectedDuration / 60)))))
                     .font(.caption).foregroundStyle(.secondary)
@@ -180,23 +203,23 @@ struct RestView: View {
                     HStack(spacing: 10) {
                         ForEach(store.preferences.presetDurations, id: \.self) { seconds in
                             Button { store.preferences.minutes = seconds / 60; store.preferences.seconds = seconds % 60 } label: {
-                                Text(seconds % 60 == 0 ? LF("%@ 分", String(describing: seconds / 60)) : LF("%@分%@秒", String(describing: seconds / 60), String(describing: seconds % 60))).font(.subheadline.weight(.medium)).padding(.horizontal, 18).frame(minHeight: 44)
+                                Text(seconds % 60 == 0 ? LF("%@ 分", String(describing: seconds / 60)) : LF("%@分%@秒", String(describing: seconds / 60), String(describing: seconds % 60))).font(.subheadline.weight(.medium)).padding(.horizontal, 12).frame(minHeight: 44)
                                     .foregroundStyle(Int(store.preferences.durationSeconds) == seconds ? Palette.onAccent : theme.accent)
-                                    .background(Int(store.preferences.durationSeconds) == seconds ? theme.accent : theme.accent.opacity(0.08), in: Capsule())
+                                    .background(Int(store.preferences.durationSeconds) == seconds ? theme.accent : theme.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
                             }.accessibilityIdentifier(seconds % 60 == 0 ? "preset.\(seconds / 60)" : "preset.seconds.\(seconds)")
                         }
                         Button { showDuration = true } label: {
                             Image(systemName: "plus").frame(width: 44, height: 44)
-                                .background(theme.accent.opacity(0.08), in: Circle())
+                                .background(theme.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
                         }.accessibilityLabel(L("自定义时长和预设"))
                     }
                 }
             }
-        }.padding(.vertical, 8)
+        }
     }
 
     /// 按会话状态展示进度、截止时间和可访问的剩余时间。
-    private func activeTimer(_ session: RestSession) -> some View {
+    private func activeTimer(_ session: RestSession, diameter: CGFloat) -> some View {
         VStack(spacing: 20) {
             if typeSize.isAccessibilitySize {
                 VStack(spacing: 16) {
@@ -208,22 +231,20 @@ struct RestView: View {
                         .font(.subheadline).foregroundStyle(.secondary)
                 }.frame(maxWidth: .infinity).padding(.vertical, 24)
             } else {
-                ZStack {
-                Circle().stroke(theme.accent.opacity(0.08), lineWidth: 3)
-                Circle().trim(from: 0, to: max(0, min(1, store.remaining / session.duration)))
-                    .stroke(theme.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                VStack(spacing: 14) {
-                    BreathingMark(symbol: session.phase == .ringing ? "sunrise" : "moon.zzz")
-                    Text(phaseTitle(session.phase)).font(.headline).accessibilityIdentifier("session.phase")
-                    Text(session.phase == .ringing ? L("时间到了") : formattedRemaining)
-                        .font(.system(size: session.phase == .ringing ? 36 : 52, weight: .light, design: .rounded))
-                        .monospacedDigit().minimumScaleFactor(0.4).lineLimit(1)
-                        .accessibilityIdentifier("session.remaining")
-                    Text(session.phase == .ringing ? L("慢慢睁眼，带走这份轻松") : LF("%@ 轻轻唤醒", String(describing: session.deadline.formatted(date: .omitted, time: .shortened))))
-                        .font(.caption).foregroundStyle(.secondary)
-                }.padding(30)
-                }.frame(maxWidth: 310).aspectRatio(1, contentMode: .fit).padding(.horizontal, 12)
+                RestDial(progress: max(0, min(1, store.remaining / session.duration)))
+                    .frame(width: diameter, height: diameter)
+                    .overlay {
+                        VStack(spacing: 6) {
+                            Text(phaseTitle(session.phase)).font(.subheadline).foregroundStyle(theme.accent)
+                                .accessibilityIdentifier("session.phase")
+                            Text(session.phase == .ringing ? L("时间到了") : formattedRemaining)
+                                .font(.system(size: session.phase == .ringing ? 36 : 54, weight: .light))
+                                .monospacedDigit().minimumScaleFactor(0.4).lineLimit(1)
+                                .accessibilityIdentifier("session.remaining")
+                        }.padding(.horizontal, diameter * 0.16).padding(.bottom, diameter * 0.16)
+                    }
+                Text(session.phase == .ringing ? L("慢慢睁眼，带走这份轻松") : LF("%@ 轻轻唤醒", String(describing: session.deadline.formatted(date: .omitted, time: .shortened))))
+                    .font(.subheadline).foregroundStyle(.secondary)
             }
             if session.snoozeCount > 0 { Text(LF("已稍后提醒 %@ 次", String(describing: session.snoozeCount))).font(.caption).foregroundStyle(.secondary) }
         }.padding(.vertical, 8)
@@ -239,9 +260,10 @@ struct RestView: View {
             NestCard {
                 HStack(spacing: 16) {
                     Image(systemName: store.preferences.sleepSound.symbol).font(.title2).foregroundStyle(theme.accent)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("\(sleepTitle) → \(alarmTitle)").font(.headline)
-                        Text(L("助眠声音 · 渐强唤醒")).font(.caption).foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("\(sleepTitle) → \(alarmTitle)").font(.subheadline.weight(.medium))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(L("助眠声音 · 渐强唤醒")).font(.footnote).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Image(systemName: "slider.horizontal.3").foregroundStyle(.secondary)
@@ -256,7 +278,8 @@ struct RestView: View {
     private var reassurance: some View {
         Label(store.preferences.sleepSound == .none ? L("无助眠音：锁屏提醒无法保证") : L("手机不外放，断连即停止"),
               systemImage: store.preferences.sleepSound == .none ? "exclamationmark.circle" : "speaker.slash")
-            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .font(.footnote).foregroundStyle(.secondary).lineSpacing(2)
+            .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("rest.safety")
     }
@@ -286,7 +309,6 @@ struct RestView: View {
                 } label: {
                     Label(typeSize.isAccessibilitySize ? L("开始休息") : L("开始我的片刻安静"), systemImage: "play.fill")
                 }.buttonStyle(NestButtonStyle()).accessibilityIdentifier("session.start")
-                Text(L("免费 · 无广告 · 无订阅 · 数据仅在本机")).font(.caption2).foregroundStyle(.secondary)
             }
         }.padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 8).background(theme.background)
             .transaction { transaction in

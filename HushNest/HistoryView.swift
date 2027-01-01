@@ -9,7 +9,7 @@ struct HistoryView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     Text(L("每次停下来，\n都在好好照顾自己。"))
-                        .font(.title.weight(.semibold)).padding(.top, 12)
+                        .font(.title2.weight(.medium)).lineSpacing(4).padding(.top, 12)
                     NestCard {
                         HStack(spacing: 32) {
                             metric("\(store.completedCount)", L("完成休息"))
@@ -21,7 +21,8 @@ struct HistoryView: View {
                             Image(systemName: "leaf").font(.system(size: 48, weight: .ultraLight)).foregroundStyle(theme.accent)
                             Text(L("从片刻安静开始")).font(.headline)
                             Text(L("结束一次休息后，足迹会出现在这里。\n所有记录只保存在这台 iPhone 上。"))
-                                .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                                .font(.subheadline).foregroundStyle(.secondary).lineSpacing(4)
+                                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                         }.frame(maxWidth: .infinity).padding(.vertical, 48).accessibilityIdentifier("history.empty")
                     } else {
                         ForEach(store.records) { record in
@@ -29,10 +30,10 @@ struct HistoryView: View {
                                 HStack(spacing: 16) {
                                     Image(systemName: record.completed ? "checkmark.circle" : "stop.circle")
                                         .font(.title2).foregroundStyle(theme.accent)
-                                    VStack(alignment: .leading, spacing: 6) {
-                                        Text(record.completed ? L("完成一段休息") : L("提前结束")).font(.headline)
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(record.completed ? L("完成一段休息") : L("提前结束")).font(.subheadline.weight(.medium))
                                         Text(record.startedAt.formatted(date: .abbreviated, time: .shortened))
-                                            .font(.caption).foregroundStyle(.secondary)
+                                            .font(.footnote).foregroundStyle(.secondary)
                                     }
                                     Spacer()
                                     Text((record.seconds ?? record.minutes * 60) < 60 ? LF("%@ 秒", String(describing: record.seconds ?? 0)) : LF("%@ 分", String(describing: record.minutes))).font(.subheadline.monospacedDigit())
@@ -53,8 +54,8 @@ struct HistoryView: View {
     /// 展示本机休息统计并保留完整可访问文本。
     private func metric(_ value: String, _ title: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(value).font(.system(.largeTitle, design: .rounded).weight(.light)).foregroundStyle(theme.accent)
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(value).font(.system(.largeTitle, design: .rounded).weight(.light)).monospacedDigit().foregroundStyle(theme.accent)
+            Text(title).font(.footnote).foregroundStyle(.secondary)
         }.accessibilityElement(children: .combine)
     }
 }
