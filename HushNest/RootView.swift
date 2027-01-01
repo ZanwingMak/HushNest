@@ -33,11 +33,13 @@ struct RestView: View {
     @State private var clockMode = false
 
     private var selectedDuration: TimeInterval {
-        if clockMode {
-            let parts = Calendar.current.dateComponents([.hour, .minute], from: targetTime)
-            return Schedule.nextOccurrence(hour: parts.hour ?? 0, minute: parts.minute ?? 0, after: Date()).timeIntervalSinceNow
-        }
-        return store.preferences.durationSeconds
+        clockMode ? clockDuration(at: Date()) : store.preferences.durationSeconds
+    }
+
+    /// 预览和开始计时使用同一套跨日计算，切换时不混用倒计时的预设时长。
+    private func clockDuration(at now: Date) -> TimeInterval {
+        let parts = Calendar.current.dateComponents([.hour, .minute], from: targetTime)
+        return Schedule.nextOccurrence(hour: parts.hour ?? 0, minute: parts.minute ?? 0, after: now).timeIntervalSince(now)
     }
 
     var body: some View {
@@ -175,44 +177,70 @@ struct RestView: View {
         }
     }
 
-    /// 按可用高度缩放表盘，为小屏的预设按钮和固定安全提示留出空间。
+    /// 两种模式共用同一块布局空间，切换时只淡入淡出，避免滚轮重建和下方卡片跳动。
     private func idleTimer(diameter: CGFloat) -> some View {
-        VStack(spacing: diameter < 215 ? 8 : 12) {
+        let spacing: CGFloat = diameter < 215 ? 8 : 12
+        return VStack(spacing: spacing) {
             Picker(L("提醒方式"), selection: $clockMode) {
                 Text(L("倒计时")).tag(false)
                 Text(L("指定时间")).tag(true)
             }.pickerStyle(.segmented).accessibilityIdentifier("schedule.mode")
-            if clockMode {
-                DatePicker(L("唤醒时间"), selection: $targetTime, displayedComponents: .hourAndMinute)
-                    .labelsHidden().datePickerStyle(.wheel).frame(maxHeight: 150).accessibilityIdentifier("clock.picker")
-            } else {
-                Button { showDuration = true } label: {
-                    if typeSize.isAccessibilitySize {
-                        durationLabel
-                    } else {
-                        RestDial().frame(width: diameter, height: diameter)
-                            .overlay { durationLabel.padding(.horizontal, diameter * 0.16).padding(.bottom, diameter * 0.23) }
-                    }
-                }.buttonStyle(.plain).accessibilityIdentifier("duration.edit")
+
+            ZStack {
+                countdownControls(diameter: diameter, spacing: spacing)
+                    .opacity(clockMode ? 0 : 1)
+                    .allowsHitTesting(!clockMode)
+                    .accessibilityHidden(clockMode)
+                clockControls
+                    .opacity(clockMode ? 1 : 0)
+                    .allowsHitTesting(clockMode)
+                    .accessibilityHidden(!clockMode)
             }
-            if clockMode {
-                Text(LF("下一次 %@ · %@ 分钟后", String(describing: targetTime.formatted(date: .omitted, time: .shortened)), String(describing: Int(ceil(selectedDuration / 60)))))
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: clockMode)
+        }
+    }
+
+    /// 保留系统滚轮的固有高度，防止滚轮越界接收上方模式选择器的点击。
+    private var clockControls: some View {
+        VStack(spacing: 6) {
+            DatePicker(L("唤醒时间"), selection: $targetTime, displayedComponents: .hourAndMinute)
+                .labelsHidden()
+                .datePickerStyle(.wheel)
+                .fixedSize(horizontal: false, vertical: true)
+                .contentShape(Rectangle())
+                .accessibilityIdentifier("clock.picker")
+            TimelineView(.everyMinute) { context in
+                let minutes = Int(ceil(clockDuration(at: context.date) / 60))
+                Text(LF("下一次 %@ · %@ 分钟后", targetTime.formatted(date: .omitted, time: .shortened), String(minutes)))
                     .font(.caption).foregroundStyle(.secondary)
-            } else {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
-                        ForEach(store.preferences.presetDurations, id: \.self) { seconds in
-                            Button { store.preferences.minutes = seconds / 60; store.preferences.seconds = seconds % 60 } label: {
-                                Text(seconds % 60 == 0 ? LF("%@ 分", String(describing: seconds / 60)) : LF("%@分%@秒", String(describing: seconds / 60), String(describing: seconds % 60))).font(.subheadline.weight(.medium)).padding(.horizontal, 12).frame(minHeight: 44)
-                                    .foregroundStyle(Int(store.preferences.durationSeconds) == seconds ? Palette.onAccent : theme.accent)
-                                    .background(Int(store.preferences.durationSeconds) == seconds ? theme.accent : theme.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
-                            }.accessibilityIdentifier(seconds % 60 == 0 ? "preset.\(seconds / 60)" : "preset.seconds.\(seconds)")
-                        }
-                        Button { showDuration = true } label: {
-                            Image(systemName: "plus").frame(width: 44, height: 44)
-                                .background(theme.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
-                        }.accessibilityLabel(L("自定义时长和预设"))
+            }
+        }
+    }
+
+    /// 在紧凑布局中缩小表盘，保留预设时长的操作空间。
+    private func countdownControls(diameter: CGFloat, spacing: CGFloat) -> some View {
+        VStack(spacing: spacing) {
+            Button { showDuration = true } label: {
+                if typeSize.isAccessibilitySize {
+                    durationLabel
+                } else {
+                    RestDial().frame(width: diameter, height: diameter)
+                        .overlay { durationLabel.padding(.horizontal, diameter * 0.16).padding(.bottom, diameter * 0.23) }
+                }
+            }.buttonStyle(.plain).accessibilityIdentifier("duration.edit")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(store.preferences.presetDurations, id: \.self) { seconds in
+                        Button { store.preferences.minutes = seconds / 60; store.preferences.seconds = seconds % 60 } label: {
+                            Text(seconds % 60 == 0 ? LF("%@ 分", String(describing: seconds / 60)) : LF("%@分%@秒", String(describing: seconds / 60), String(describing: seconds % 60))).font(.subheadline.weight(.medium)).padding(.horizontal, 12).frame(minHeight: 44)
+                                .foregroundStyle(Int(store.preferences.durationSeconds) == seconds ? Palette.onAccent : theme.accent)
+                                .background(Int(store.preferences.durationSeconds) == seconds ? theme.accent : theme.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                        }.accessibilityIdentifier(seconds % 60 == 0 ? "preset.\(seconds / 60)" : "preset.seconds.\(seconds)")
                     }
+                    Button { showDuration = true } label: {
+                        Image(systemName: "plus").frame(width: 44, height: 44)
+                            .background(theme.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                    }.accessibilityLabel(L("自定义时长和预设"))
                 }
             }
         }
