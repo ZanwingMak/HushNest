@@ -110,7 +110,7 @@ struct SupportSheet: View {
                         .font(.footnote).foregroundStyle(.secondary)
                     Link(L("Apple 购买与退款"), destination: URL(string: "https://reportaproblem.apple.com/")!)
                 }
-            }.navigationTitle(L("支持耳憩")).navigationBarTitleDisplayMode(.inline)
+            }.nestTitle(L("支持耳憩"))
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("完成")) { dismiss() }.accessibilityIdentifier("support.done") } }
                 .task { await support.load() }
         }

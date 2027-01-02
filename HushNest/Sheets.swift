@@ -11,21 +11,28 @@ struct DurationSheet: View {
         NavigationStack {
             Form {
                 Section {
+                    #if os(macOS)
+                    TextField(L("分钟"), value: $minutes, format: .number.grouping(.never))
+                    Stepper(LF("%@ 秒", String(seconds)), value: $seconds, in: 0...59)
+                        .disabled(minutes == 720)
+                        .onChange(of: minutes) { _, value in if value == 720 { seconds = 0 } }
+                    #else
                     HStack(spacing: 0) {
                         Picker(L("小时"), selection: Binding(get: { minutes / 60 }, set: { minutes = min(720, $0 * 60 + minutes % 60) })) {
                             ForEach(0...12, id: \.self) { Text(LF("%@ 小时", String(describing: $0))).tag($0) }
-                        }.pickerStyle(.wheel).frame(maxWidth: .infinity).clipped().accessibilityIdentifier("duration.hours")
+                        }.pickerStyle(.wheel).frame(maxWidth: .infinity).clipped().contentShape(Rectangle()).accessibilityIdentifier("duration.hours")
                         Picker(L("分钟"), selection: Binding(get: { minutes % 60 }, set: { minutes = min(720, minutes / 60 * 60 + $0) })) {
                             ForEach(0...59, id: \.self) { Text(LF("%@ 分", String(describing: $0))).tag($0) }
-                        }.pickerStyle(.wheel).frame(maxWidth: .infinity).clipped().accessibilityIdentifier("duration.minutes")
+                        }.pickerStyle(.wheel).frame(maxWidth: .infinity).clipped().contentShape(Rectangle()).accessibilityIdentifier("duration.minutes")
                         Picker(L("秒"), selection: $seconds) {
                             ForEach(0...59, id: \.self) { Text(LF("%@ 秒", String(describing: $0))).tag($0) }
-                        }.pickerStyle(.wheel).frame(maxWidth: .infinity).clipped().disabled(minutes == 720).accessibilityIdentifier("duration.seconds")
-                    }.frame(height: 150)
+                        }.pickerStyle(.wheel).frame(maxWidth: .infinity).clipped().contentShape(Rectangle()).disabled(minutes == 720).accessibilityIdentifier("duration.seconds")
+                    }.fixedSize(horizontal: false, vertical: true)
+                    #endif
                     Stepper(LF("%@ 分钟", String(describing: minutes)), value: $minutes, in: 0...720).accessibilityIdentifier("duration.stepper")
                     Toggle(L("保存到常用预设"), isOn: $savePreset).accessibilityIdentifier("duration.savePreset")
                 } footer: { Text(L("支持 1 秒至 12 小时。长时间使用请留意耳机电量。")) }
-            }.navigationTitle(L("留一点时间给自己")).navigationBarTitleDisplayMode(.inline)
+            }.formStyle(.grouped).nestTitle(L("留一点时间给自己"))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button(L("取消")) { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
@@ -34,7 +41,7 @@ struct DurationSheet: View {
                             store.preferences.seconds = minutes == 720 ? 0 : seconds
                             if savePreset { store.addDurationPreset(Int(store.preferences.durationSeconds)) }
                             dismiss()
-                        }.accessibilityIdentifier("duration.done").disabled(minutes == 0 && seconds == 0)
+                        }.accessibilityIdentifier("duration.done").disabled(!(0...720).contains(minutes) || (minutes == 0 && seconds == 0))
                     }
                 }.onAppear { minutes = store.preferences.minutes; seconds = store.preferences.seconds }
         }
@@ -80,7 +87,13 @@ struct SoundSheet: View {
                     NavigationLink { MediaSheet() } label: { Label(L("我的声音 · 导入音频或视频"), systemImage: "square.and.arrow.down") }.accessibilityIdentifier("media.open")
                     LabeledContent(L("助眠音量"), value: "\(Int(store.preferences.sleepVolume * 100))%")
                     Slider(value: $store.preferences.sleepVolume, in: 0.01...0.6).accessibilityLabel(L("助眠音量")).disabled(store.preferences.sleepSound == .none)
-                } header: { Text(L("休息时，听见自然")) } footer: { Text(L("有助眠音：支持锁屏与混音。暂时中断后，系统允许且耳机可用时会自动恢复；已到点则补响。系统未允许恢复时需手动继续。无助眠音：仍无法保证锁屏响铃或震动，开始前需确认风险。")) }
+                } header: { Text(L("休息时，听见自然")) } footer: {
+                    #if os(macOS)
+                    Text(L("计时期间 Mac 可以熄屏。请保持耳憩运行，不要合盖或让 Mac 进入睡眠。"))
+                    #else
+                    Text(L("有助眠音：支持锁屏与混音。暂时中断后，系统允许且耳机可用时会自动恢复；已到点则补响。系统未允许恢复时需手动继续。无助眠音：仍无法保证锁屏响铃或震动，开始前需确认风险。"))
+                    #endif
+                }
                 Section {
                     Picker(L("唤醒铃声"), selection: $store.preferences.alarmSound) {
                         ForEach(AlarmSound.allCases.filter { $0 != .custom || store.preferences.customAlarmID != nil }) { Text($0.title).tag($0) }
@@ -99,15 +112,19 @@ struct SoundSheet: View {
                     Toggle(L("持续响铃，直到手动停止"), isOn: $store.preferences.repeatAlarm).accessibilityIdentifier("alarm.repeat")
                     Text(L("开启后铃声会一直重复，直到结束或稍后提醒。耳机断开或音频中断时停止；关闭时最多提醒 3 分钟。"))
                         .font(.footnote).foregroundStyle(.secondary).lineSpacing(3)
-                    Toggle(L("唤醒时震动"), isOn: $store.preferences.vibrationEnabled).accessibilityIdentifier("alarm.vibration")
-                    Text(L("震动由 iPhone 提供，受系统触感设置影响；锁屏及无助眠音挂起时不能保证震动。"))
-                        .font(.footnote).foregroundStyle(.secondary).lineSpacing(3)
+                    #if os(iOS)
+                    if UIDevice.current.userInterfaceIdiom == .phone {
+                        Toggle(L("唤醒时震动"), isOn: $store.preferences.vibrationEnabled).accessibilityIdentifier("alarm.vibration")
+                        Text(L("震动由 iPhone 提供，受系统触感设置影响；锁屏及无助眠音挂起时不能保证震动。"))
+                            .font(.footnote).foregroundStyle(.secondary).lineSpacing(3)
+                    }
+                    #endif
                     Stepper(LF("稍后提醒 %@ 分钟", String(describing: store.preferences.snoozeMinutes)), value: $store.preferences.snoozeMinutes, in: 1...30)
                         .accessibilityIdentifier("snooze.stepper")
                 } header: { Text(L("到点时，按你的方式醒来")) } footer: {
                     Text(L("内置铃声逐渐增强，经典与强力铃声更鲜明。可选择持续重复响铃。实际响度也受 iPhone 媒体音量影响；初次使用请先用短计时确认。"))
                 }
-            }.navigationTitle(L("声音与唤醒")).navigationBarTitleDisplayMode(.inline)
+            }.formStyle(.grouped).nestTitle(L("声音与唤醒"))
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("完成")) { dismiss() }.accessibilityIdentifier("sound.done") } }
                 .onChange(of: store.preferences.alarmSound) { _, _ in store.stopPreview() }
                 .onDisappear { store.stopPreview() }
@@ -138,16 +155,22 @@ struct GuideSheet: View {
                     Text(L("把安静留给周围，\n把提醒留给自己。"))
                         .font(.largeTitle.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
                     guideRow("01", L("连接你的耳机"), L("支持有线耳机和蓝牙耳机。请确认连接的是耳机，而不是蓝牙音箱或车载设备。开启降噪不影响耳机内的声音。"))
+                    #if os(macOS)
+                    guideRow("02", L("选择时长，开始休息"), L("计时期间 Mac 可以熄屏。请保持耳憩运行，不要合盖或让 Mac 进入睡眠。"))
+                    #else
                     guideRow("02", L("选择时长，开始休息"), L("选择助眠音时支持锁屏并与其他音频混音；不播放助眠音时需先确认锁屏风险；保留尽力预约和无声通知，但挂起后不能保证响铃。首次使用请用 1 分钟计时验证实际表现。"))
+                    #endif
                     guideRow("03", L("到点，轻轻唤醒"), L("铃声逐渐增强，只使用已连接的耳机路由。耳机断开后停止播放。若断连发生在响铃期间，重连后尝试自动续响；休息中断连则需手动继续。"))
+                    #if os(iOS)
                     guideRow("04", L("AirPods 聆听模式"), L("iOS 未提供应用可用的自动降噪／通透切换接口。休息结束时，可长按 AirPods 耳机柄，或在控制中心长按音量条切换。耳憩无法在锁屏后台自动切换模式。"))
+                    #endif
                     NestCard {
                         Label(L("请了解系统限制"), systemImage: "info.circle").font(.headline)
                         Text(L("这不是系统闹钟。强制关闭应用、手机重启、耳机没电、来电或其他音频中断都可能使提醒停止。静默通知只是文字提示，不会外放铃声，也不能替代耳机提醒。"))
                             .font(.subheadline).foregroundStyle(.secondary).lineSpacing(4).padding(.top, 8)
                     }
                 }.padding(24)
-            }.background(theme.background).navigationTitle(L("使用指南")).navigationBarTitleDisplayMode(.inline)
+            }.background(theme.background).nestTitle(L("使用指南"))
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("知道了")) { dismiss() }.accessibilityIdentifier("guide.done") } }
         }
     }

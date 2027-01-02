@@ -174,7 +174,7 @@
 "Apple 购买与退款" = "Compras y reembolsos de Apple";
 "支持耳憩" = "Apoyar HushNest";
 "完成" = "Listo";
-"请先连接有线耳机或蓝牙耳机。手机扬声器不会用于提醒。" = "Conecta auriculares con cable o Bluetooth. Los avisos nunca usan el altavoz del teléfono.";
+"请先连接有线耳机或蓝牙耳机。手机扬声器不会用于提醒。" = "Conecta auriculares con cable o Bluetooth. Los avisos nunca usan el altavoz del dispositivo.";
 "声音资源无法读取，请重新安装应用。" = "No se pudo leer un sonido. Reinstala la app.";
 "音频会话未能启动，请检查耳机连接后重试。" = "No se pudo iniciar el audio. Comprueba los auriculares e inténtalo de nuevo.";
 "耳机已断开，声音已停止。" = "Auriculares desconectados. Audio detenido.";
@@ -245,3 +245,10 @@
 "夏夜虫鸣 · 7 分钟实录" = "Insectos nocturnos · grabación de 7 min";
 "深沉平稳 · 5 分钟长音轨" = "Grave y constante · audio de 5 min";
 "均衡柔和 · 5 分钟长音轨" = "Suave y equilibrado · audio de 5 min";
+"确认这是耳机" = "Confirmar auriculares";
+"请确认 %@ 是耳机，音箱或车载设备会外放。" = "Comprueba que %@ sean auriculares. Los altavoces y los equipos de coche emitirán el sonido en voz alta.";
+"Mac 合盖或休眠会中断提醒" = "Cerrar la tapa o poner el Mac en reposo puede interrumpir la alarma.";
+"仅耳机播放，断连即停止" = "Solo auriculares. Se detiene al desconectar.";
+"最近七天" = "Últimos siete días";
+"请先在系统设置中选择耳机，再在耳憩中确认输出。" = "Elige los auriculares en Ajustes del Sistema y confirma la salida en HushNest.";
+"计时期间 Mac 可以熄屏。请保持耳憩运行，不要合盖或让 Mac 进入睡眠。" = "La pantalla puede apagarse. Mantén HushNest en ejecución y el Mac activo con la tapa abierta.";

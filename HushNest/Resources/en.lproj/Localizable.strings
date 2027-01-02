@@ -174,7 +174,7 @@
 "Apple 购买与退款" = "Apple purchases & refunds";
 "支持耳憩" = "Support HushNest";
 "完成" = "Done";
-"请先连接有线耳机或蓝牙耳机。手机扬声器不会用于提醒。" = "Connect wired or Bluetooth headphones first. The phone speaker is never used for reminders.";
+"请先连接有线耳机或蓝牙耳机。手机扬声器不会用于提醒。" = "Connect wired or Bluetooth headphones first. The device speaker is never used for reminders.";
 "声音资源无法读取，请重新安装应用。" = "A sound resource could not be read. Reinstall the app.";
 "音频会话未能启动，请检查耳机连接后重试。" = "Audio could not start. Check your headphones and try again.";
 "耳机已断开，声音已停止。" = "Headphones disconnected. Audio stopped.";
@@ -245,3 +245,10 @@
 "夏夜虫鸣 · 7 分钟实录" = "Summer night insects · 7-min recording";
 "深沉平稳 · 5 分钟长音轨" = "Deep and steady · 5-min soundscape";
 "均衡柔和 · 5 分钟长音轨" = "Soft and balanced · 5-min soundscape";
+"确认这是耳机" = "Confirm headphones";
+"请确认 %@ 是耳机，音箱或车载设备会外放。" = "Is %@ a pair of headphones? A speaker or car stereo will play sound out loud.";
+"Mac 合盖或休眠会中断提醒" = "Closing the lid or putting your Mac to sleep can interrupt alarms.";
+"仅耳机播放，断连即停止" = "Headphones only. Stops on disconnect.";
+"最近七天" = "Last seven days";
+"请先在系统设置中选择耳机，再在耳憩中确认输出。" = "Choose headphones in System Settings, then confirm the output in HushNest.";
+"计时期间 Mac 可以熄屏。请保持耳憩运行，不要合盖或让 Mac 进入睡眠。" = "The display can turn off. Keep HushNest running and your Mac awake with the lid open.";

@@ -48,7 +48,7 @@ struct MediaSheet: View {
                 }
             } header: { Text(L("我的声音")) } footer: { Text(L("助眠音循环播放；自定义铃声使用前 60 秒。开启持续响铃后会重复到手动停止，关闭时最多提醒 3 分钟。首次请先用短计时测试。")) }
         }
-        .navigationTitle(L("我的声音")).navigationBarTitleDisplayMode(.inline)
+        .nestTitle(L("我的声音"))
         .fileImporter(isPresented: $showImporter, allowedContentTypes: [.audio, .movie]) { result in
             switch result {
             case .success(let url): startImport(url)

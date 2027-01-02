@@ -44,13 +44,17 @@ struct SettingsView: View {
                     Button { store.requestNotifications() } label: {
                         LabeledContent(L("到点静默通知"), value: store.notificationStatus)
                     }.accessibilityIdentifier("settings.notifications")
+                    #if os(iOS)
                     Button(L("打开系统设置")) { openURL(URL(string: UIApplication.openSettingsURLString)!) }
+                    #endif
                 } header: { Text(L("不打扰的提醒")) } footer: {
                     Text(L("可选的文字通知不携带铃声。耳机提醒无需通知权限；请留意系统专注模式可能隐藏通知。"))
                 }
                 Section {
                     LabeledContent(L("语言"), value: L("跟随系统"))
+                    #if os(iOS)
                     Button(L("更改应用语言")) { openURL(URL(string: UIApplication.openSettingsURLString)!) }
+                    #endif
                 } footer: { Text(L("支持简体中文、繁體中文、English、日本語、한국어、Español。可在 iPhone 设置中选择应用语言。")) }
                 Section {
                     Button(L("使用指南与系统限制")) { showGuide = true }.accessibilityIdentifier("settings.guide")
@@ -75,7 +79,7 @@ struct SettingsView: View {
                     }
                 }
                 #endif
-            }.scrollContentBackground(.hidden).background(theme.background).navigationTitle(L("我的耳憩"))
+            }.formStyle(.grouped).scrollContentBackground(.hidden).background(theme.background).navigationTitle(L("我的耳憩"))
                 .sheet(isPresented: $showSupport) { SupportSheet(support: support) }
                 .sheet(isPresented: $showSound) { SoundSheet() }
                 .sheet(isPresented: $showDuration) { DurationSheet().presentationDetents([.large]) }

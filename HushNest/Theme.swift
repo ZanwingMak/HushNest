@@ -80,12 +80,32 @@ extension AppTheme {
 
     /// 依系统明暗外观提供主题颜色，保持前景文字可读。
     private func adaptive(light: UInt32, dark: UInt32) -> Color {
+        #if os(macOS)
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let hex = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: CGFloat((hex >> 16) & 255) / 255,
+                           green: CGFloat((hex >> 8) & 255) / 255,
+                           blue: CGFloat(hex & 255) / 255, alpha: 1)
+        })
+        #else
         Color(uiColor: UIColor { traits in
             let hex = traits.userInterfaceStyle == .dark ? dark : light
             return UIColor(red: CGFloat((hex >> 16) & 255) / 255,
                            green: CGFloat((hex >> 8) & 255) / 255,
                            blue: CGFloat(hex & 255) / 255, alpha: 1)
         })
+        #endif
+    }
+}
+
+extension View {
+    /// Mac 使用原生工具栏与固定的可读宽度，移动设备沿用紧凑标题。
+    func nestTitle(_ title: String) -> some View {
+        #if os(macOS)
+        navigationTitle(title).frame(minWidth: 500, idealWidth: 550, minHeight: 400, idealHeight: 530)
+        #else
+        navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+        #endif
     }
 }
 

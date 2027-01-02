@@ -24,20 +24,34 @@ struct HushNestApp: App {
             return
         }
         #endif
+        #if os(macOS)
+        _store = StateObject(wrappedValue: RestStore(audio: HeadphoneAudio()))
+        #else
         _store = StateObject(wrappedValue: RestStore(audio: HeadphoneAudio(), vibrate: { AudioServicesPlaySystemSound(kSystemSoundID_Vibrate) }))
+        #endif
     }
 
     var body: some Scene {
-        WindowGroup {
-            RootView().environmentObject(store).environmentObject(support).environmentObject(library)
-                .environment(\.nestTheme, store.theme)
-                .tint(store.theme.accent)
-                .preferredColorScheme(testAppearance)
-                .onChange(of: phase) { _, newValue in
-                    if newValue == .active { store.becameActive() }
-                    if newValue == .background { store.enteredBackground() }
-                }
+        #if os(macOS)
+        Window("HushNest", id: "rest") {
+            content.frame(minWidth: 560, minHeight: 540)
         }
+        .defaultSize(width: 960, height: 660)
+        .windowResizability(.contentMinSize)
+        #else
+        WindowGroup { content }
+        #endif
+    }
+
+    private var content: some View {
+        RootView().environmentObject(store).environmentObject(support).environmentObject(library)
+            .environment(\.nestTheme, store.theme)
+            .tint(store.theme.accent)
+            .preferredColorScheme(testAppearance)
+            .onChange(of: phase) { _, newValue in
+                if newValue == .active { store.becameActive() }
+                if newValue == .background { store.enteredBackground() }
+            }
     }
 
     /// UI 测试使用隔离媒体库，可导入真实样本但始终不播放。

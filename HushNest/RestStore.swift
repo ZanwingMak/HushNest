@@ -467,7 +467,11 @@ final class RestStore: ObservableObject {
     private func refreshNotifications() {
         Task {
             let settings = await UNUserNotificationCenter.current().notificationSettings()
-            notificationStatus = [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus) ? L("已开启 · 无铃声") : L("未开启")
+            var allowed: [UNAuthorizationStatus] = [.authorized, .provisional]
+            #if os(iOS)
+            allowed.append(.ephemeral)
+            #endif
+            notificationStatus = allowed.contains(settings.authorizationStatus) ? L("已开启 · 无铃声") : L("未开启")
         }
     }
 

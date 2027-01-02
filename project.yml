@@ -7,8 +7,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: '5.0'
-    MARKETING_VERSION: '1.7.0'
-    CURRENT_PROJECT_VERSION: '12'
+    MARKETING_VERSION: '1.8.0'
+    CURRENT_PROJECT_VERSION: '13'
     DEVELOPMENT_TEAM: 2Q2LMV7BR6
     CODE_SIGN_STYLE: Automatic
 targets:
@@ -27,12 +27,17 @@ targets:
         UIBackgroundModes: [audio]
         ITSAppUsesNonExemptEncryption: false
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.zanwingmak.HushNest
-        TARGETED_DEVICE_FAMILY: '1'
+        TARGETED_DEVICE_FAMILY: '1,2'
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: NO
         SUPPORTS_MACCATALYST: NO
@@ -40,6 +45,32 @@ targets:
       configs:
         Debug:
           CODE_SIGN_ENTITLEMENTS: HushNest/Resources/Debug.entitlements
+  HushNestMac:
+    type: application
+    platform: macOS
+    productName: HushNest
+    deploymentTarget: '14.0'
+    info:
+      path: Mac/Info.plist
+      properties:
+        CFBundleDisplayName: 耳憩
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.healthcare-fitness
+        ITSAppUsesNonExemptEncryption: false
+    sources:
+      - path: HushNest
+        excludes: [Resources/Info.plist, Resources/Debug.entitlements, RoutePicker.swift]
+      - path: Mac
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.zanwingmak.HushNest
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+        PRODUCT_NAME: HushNest
+        CODE_SIGN_ENTITLEMENTS: Mac/HushNest.entitlements
+        ENABLE_APP_SANDBOX: YES
+        ENABLE_HARDENED_RUNTIME: YES
   HushNestTests:
     type: bundle.unit-test
     platform: iOS
@@ -59,6 +90,12 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
 schemes:
+  HushNestMac:
+    build:
+      targets:
+        HushNestMac: all
+    archive:
+      config: Release
   HushNest:
     build:
       targets:

@@ -33,7 +33,11 @@ enum AudioFailure: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .customMissing: L("自定义音轨无法读取，请重新导入或选择内置声音。")
+        #if os(macOS)
+        case .noHeadphones: L("请先在系统设置中选择耳机，再在耳憩中确认输出。")
+        #else
         case .noHeadphones: L("请先连接有线耳机或蓝牙耳机。手机扬声器不会用于提醒。")
+        #endif
         case .missingResource: L("声音资源无法读取，请重新安装应用。")
         case .playbackFailed: L("音频会话未能启动，请检查耳机连接后重试。")
         }
@@ -42,7 +46,13 @@ enum AudioFailure: LocalizedError {
 
 @MainActor
 final class HeadphoneAudio: NSObject, RestAudio {
+    #if os(macOS)
+    let output = MacOutput()
+    private var selectedDevice: MacOutput.Device?
+    private var activity: NSObjectProtocol?
+    #else
     private let session = AVAudioSession.sharedInstance()
+    #endif
     private var ambience: AVAudioPlayer?
     private var alarm: AVAudioPlayer?
     private var observers: [NSObjectProtocol] = []
@@ -53,6 +63,29 @@ final class HeadphoneAudio: NSObject, RestAudio {
     var onRouteUpdate: (() -> Void)?
     var onInterruption: ((AudioInterruption) -> Void)?
 
+    #if os(macOS)
+    var isHeadphoneConnected: Bool {
+        guard let device = output.verified else { return false }
+        return selectedDevice == nil || selectedDevice == device
+    }
+    var routeName: String { output.current?.name ?? L("尚未连接耳机") }
+
+    /// 监听实际输出，断开时先停止再通知计时器。
+    override init() {
+        super.init()
+        observeMacRoute()
+    }
+
+    /// 换设备后撤销之前的确认，并重新注册新设备的插孔监听。
+    private func observeMacRoute() {
+        output.observe { [weak self] in
+            guard let self else { return }
+            if output.current != output.confirmed { output.confirm(nil) }
+            routeChanged()
+            observeMacRoute()
+        }
+    }
+    #else
     var isHeadphoneConnected: Bool { Self.allOutputsArePrivate(session.currentRoute.outputs.map(\.portType)) }
     var routeName: String { isHeadphoneConnected ? session.currentRoute.outputs.map(\.portName).joined(separator: "、") : L("尚未连接耳机") }
 
@@ -102,6 +135,8 @@ final class HeadphoneAudio: NSObject, RestAudio {
         }
     }
 
+    #endif
+
     /// 启动真实可听的助眠播放，并预约提醒，前后两次检查耳机路由。
     func start(preferences: Preferences, remaining: TimeInterval) throws {
         stop()
@@ -115,6 +150,9 @@ final class HeadphoneAudio: NSObject, RestAudio {
             alarm = alarmPlayer
             active = true
             guard isHeadphoneConnected else { throw AudioFailure.noHeadphones }
+            #if os(macOS)
+            activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "HushNest timer")
+            #endif
             if remaining > 0 {
                 guard (sleepPlayer?.play() ?? true), alarmPlayer.play(atTime: alarmPlayer.deviceCurrentTime + remaining) else { throw AudioFailure.playbackFailed }
             } else {
@@ -162,6 +200,22 @@ final class HeadphoneAudio: NSObject, RestAudio {
     /// 调整现有播放器增益，滑动时立即生效且不从头播放。
     func updatePreviewVolume(_ volume: Float) { ambience?.volume = min(1, max(0.01, volume)) }
 
+    #if os(macOS)
+    /// 在 Mac 上重新检查输出，不主动接管系统音频。
+    func refreshConnection() throws { routeChanged() }
+
+    /// Mac 由系统选择设备，不播放用于 iPhone 切换的探测音。
+    func beginConnectionAttempt() throws { try refreshConnection() }
+
+    /// 仅认可已确认的当前路由。
+    func playConnectionConfirmation() throws { guard isHeadphoneConnected else { throw AudioFailure.noHeadphones } }
+
+    /// 在创建音轨前固定本轮输出设备。
+    private func activateHeadphones() throws {
+        guard let device = output.verified else { throw AudioFailure.noHeadphones }
+        selectedDevice = device
+    }
+    #else
     /// 手动刷新时只激活混音会话，不播放探测音，也不申请麦克风权限。
     func refreshConnection() throws {
         guard !active else { onRouteUpdate?(); return }
@@ -208,6 +262,8 @@ final class HeadphoneAudio: NSObject, RestAudio {
         guard isHeadphoneConnected else { throw AudioFailure.noHeadphones }
     }
 
+    #endif
+
     /// 提醒开始后停止助眠音，避免两条音轨叠加。
     func stopAmbienceIfRinging() { ambience?.stop() }
 
@@ -215,7 +271,13 @@ final class HeadphoneAudio: NSObject, RestAudio {
     func stop() {
         interrupted = false
         releasePlayers()
+        #if os(macOS)
+        selectedDevice = nil
+        if let activity { ProcessInfo.processInfo.endActivity(activity) }
+        activity = nil
+        #else
         try? session.setActive(false, options: .notifyOthersOnDeactivation)
+        #endif
     }
 
     /// 清除播放对象及预约，不改变系统会话的激活状态。
@@ -247,7 +309,13 @@ final class HeadphoneAudio: NSObject, RestAudio {
             url = resource
         }
         let player = try AVAudioPlayer(contentsOf: url)
+        #if os(macOS)
+        guard let device = selectedDevice, device == output.verified else { throw AudioFailure.noHeadphones }
+        player.currentDevice = device.uid
+        guard player.prepareToPlay(), player.currentDevice == device.uid else { throw AudioFailure.playbackFailed }
+        #else
         player.prepareToPlay()
+        #endif
         return player
     }
 
