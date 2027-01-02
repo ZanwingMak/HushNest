@@ -13,8 +13,8 @@
     "tag": "multiplatform-v0.6.0",
     "name": "HushNest 多平台预览 · 桌面 0.6.0 / Android 与 Web 0.3.0",
     "prerelease": true,
-    "sourceRun": 53303567523,
-    "sourceCommit": "032a9fd88c1c679592ba6fab0e402692a5fcf0f5",
+    "sourceRun": 53304116306,
+    "sourceCommit": "b8dc78615333f1a408974ab61221e571f914f310",
     "assets": {
       "windows": "HushNest-0.6.0-windows-x64-setup.exe",
       "windowsPortable": "HushNest-0.6.0-windows-x64-portable.zip",
