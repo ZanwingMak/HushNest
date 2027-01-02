@@ -10,22 +10,22 @@
     "ipa": "HushNest-1.7.0-unsigned.ipa"
   },
   "release": {
-    "tag": "multiplatform-v0.5.0",
-    "name": "HushNest 多平台预览 · 桌面 0.5.0 / Android 与 Web 0.2.0",
+    "tag": "multiplatform-v0.6.0",
+    "name": "HushNest 多平台预览 · 桌面 0.6.0 / Android 与 Web 0.3.0",
     "prerelease": true,
-    "sourceRun": 53142300244,
-    "sourceCommit": "251e37a6e6cec7a220d1a4edb70461140ca0e648",
+    "sourceRun": 53303567523,
+    "sourceCommit": "032a9fd88c1c679592ba6fab0e402692a5fcf0f5",
     "assets": {
-      "windows": "HushNest-0.5.0-windows-x64-setup.exe",
-      "windowsPortable": "HushNest-0.5.0-windows-x64-portable.zip",
-      "macos": "HushNest-0.5.0-macos-universal.dmg",
-      "android": "HushNest-0.2.0-android-debug.apk",
-      "web": "HushNest-0.2.0-web.zip"
+      "windows": "HushNest-0.6.0-windows-x64-setup.exe",
+      "windowsPortable": "HushNest-0.6.0-windows-x64-portable.zip",
+      "macos": "HushNest-0.6.0-macos-universal.dmg",
+      "android": "HushNest-0.3.0-android-debug.apk",
+      "web": "HushNest-0.3.0-web.zip"
     },
     "notes": [
-      "计时器改用日落表盘，外圈显示剩余进度，开始前可以预览唤醒时间。",
-      "精简侧栏和重复说明，调整声音选择、计时预设与操作区域的间距。",
-      "改进六种语言在窄屏和大字体下的换行，保留深色模式和四套主题。"
+      "首次打开时选择「仅耳机」或「扬声器」。结束计时后，可在设置里切换。",
+      "试听、助眠音和闹钟共用同一输出设置。仅耳机模式下，检测到耳机断开就停止播放，不自动改用扬声器。",
+      "浏览器无法可靠识别耳机。Web 的「仅耳机」仅提供无声计时，确认允许外放后才会跟随系统输出播放。"
     ]
   }
 }
