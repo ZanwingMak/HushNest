@@ -110,7 +110,9 @@ struct RestView: View {
                     if let session = store.session {
                         activeTimer(session, diameter: min(300, max(200, height - (compact ? 164 : 220))))
                     } else {
-                        idleTimer(diameter: min(248, geometry.size.width - 136, max(186, height - (compact ? 280 : 342))))
+                        // 首次布局时容器宽度可能为零，避免向表盘传入负尺寸。
+                        let availableWidth = max(0, geometry.size.width - 136)
+                        idleTimer(diameter: min(248, availableWidth, max(186, height - (compact ? 280 : 342))))
                     }
                     if store.session == nil { configuration }
                     interruption
@@ -534,7 +536,7 @@ struct RestView: View {
                     #if os(macOS)
                     Label(store.hasHeadphones ? L("开始休息") : L("选择耳机输出"), systemImage: store.hasHeadphones ? "play.fill" : "headphones")
                     #else
-                    Label(L("开始休息"), systemImage: "play.fill")
+                    Label(typeSize.isAccessibilitySize ? L("开始休息") : L("开始我的片刻安静"), systemImage: "play.fill")
                     #endif
                 }.buttonStyle(NestButtonStyle()).accessibilityIdentifier("session.start")
                     .keyboardShortcut(.return, modifiers: .command)
