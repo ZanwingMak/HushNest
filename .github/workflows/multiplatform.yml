@@ -65,7 +65,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: HushNest-Windows-Native-QA, path: cross-platform/release/mygo-native/qa }
   macos:
-    runs-on: macos-15
+    # 在 Intel 构建机上交叉编译通用包，避开 ARM 构建机队列拥堵。
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
