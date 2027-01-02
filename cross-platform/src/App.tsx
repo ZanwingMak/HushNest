@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PropsWithChildren } from 'react';
+import { version } from '../package.json';
 import { ArrowUpRight, BellSimple, Check, Clock, CloudRain, Drop, Fire, Flower, Headphones, Heart, Leaf, MoonStars, MusicNote, Pause, Play, Plus, SlidersHorizontal, SpeakerHigh, SpeakerSlash, Trash, Tree, UploadSimple, Waves, Waveform, X } from '@phosphor-icons/react';
 import type { Icon } from '@phosphor-icons/react';
 import { alarmSounds, formatDuration, nextOccurrence, remaining, sleepSounds, sleepSoundSeconds } from './core/model';
@@ -137,12 +138,12 @@ export function App() {
           onClick={() => setDraft(option)} disabled={disabled}>
           {speaker ? <SpeakerHigh size={26} /> : <Headphones size={26} />}
           <span><strong>{t(speaker ? '扬声器' : '仅耳机')}</strong>
-            <small>{t(speaker ? '助眠音、试听和闹钟都会外放，请先调低音量。' :
+            <small>{t(speaker ? isWeb ? '浏览器使用系统当前输出，可能外放。' : '助眠音、试听和闹钟都会外放，请先调低音量。' :
               isWeb ? '网页版无法验证耳机，仅耳机模式下计时无声。' : '断开耳机即停止，不切换到扬声器。')}</small>
           </span><i>{draft === option && <Check weight="bold" size={15} />}</i>
         </button>;
       })}
-      <p role="status">{t(isWeb ? '浏览器使用系统当前输出，可能外放。' : draft === 'speaker' ? '先检查音量，再用短计时试一次。' : '请确认连接的是耳机，部分音箱也会被识别为耳机。')}</p>
+      {(!isWeb || draft === 'speaker') && <p role="status">{t(draft === 'speaker' ? '先检查音量，再用短计时试一次。' : '请确认连接的是耳机，部分音箱也会被识别为耳机。')}</p>}
       {nest.error && <p role="alert">{t(nest.error)}</p>}
       <button className="primary-button" disabled={disabled} onClick={async () => {
         if (await nest.chooseOutput(draft)) setEditingOutput(false);
@@ -202,7 +203,7 @@ export function App() {
         </div>
         <div className="card settings-card"><h2><Flower size={21} />{t('心情与色彩')}</h2><fieldset className="theme-picker">{(['forest', 'ocean', 'dusk', 'rose'] as const).map((theme, index) => <button key={theme} data-theme={theme} className={p.theme === theme ? 'selected' : ''} aria-pressed={p.theme === theme} onClick={() => update({ theme })}><span>{p.theme === theme && <Check size={18} />}</span>{t(['松林', '海湾', '暮紫', '玫瑰'][index])}</button>)}</fieldset><label className="select-field"><span>{t('appearance')}</span><select value={p.appearance} onChange={e => update({ appearance: e.target.value as Preferences['appearance'] })}><option value="system">{t('跟随系统')}</option><option value="light">{t('light')}</option><option value="dark">{t('dark')}</option></select></label><Switch label={t('largeText')} checked={p.largeText} onChange={largeText => update({ largeText })} /><label className="select-field"><span>{t('语言')}</span><select value={p.language} onChange={e => update({ language: e.target.value as Language })}>{Object.entries(languageNames).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label></div>
         <div className="card settings-card"><h2><BellSimple size={21} />{t('提醒方式')}</h2><label className="select-field"><span>{t('稍后提醒')}</span><select value={p.snoozeMinutes} disabled={active} onChange={e => update({ snoozeMinutes: Number(e.target.value) })}>{[1, 3, 5, 10, 15, 30].map(v => <option value={v} key={v}>{v} {t('分钟')}</option>)}</select></label>{!isDesktop && <Switch label={t('震动')} checked={p.vibration} disabled={active} onChange={vibration => update({ vibration })} />}<p className="small-note">{quietWeb ? outputHint : t(isAndroid ? 'notification' : isDesktop ? 'nativeLimit' : 'webLimit')}</p>{!isWeb && !loud && <button className="secondary-button" onClick={() => setModal('route')}><Headphones size={18} />{t('checkOutput')}</button>}</div>
-        <div className="card settings-card about-card"><h2><Heart size={21} />{t('自由，也透明')}</h2><p>{t('privacy')}</p><div className="about-links"><a href="https://github.com/ZanwingMak/HushNest" target="_blank" rel="noreferrer">{t('查看开源代码')}<ArrowUpRight size={16} /></a><a href="https://github.com/ZanwingMak/HushNest/issues" target="_blank" rel="noreferrer">{t('反馈问题与建议')}<ArrowUpRight size={16} /></a><a href="./audio/FieldRecordings.json" target="_blank" rel="noreferrer">CC0 / Public domain<ArrowUpRight size={16} /></a><a href="./LICENSE.txt" target="_blank" rel="noreferrer">MIT License<ArrowUpRight size={16} /></a></div><span className="version">HushNest {platformName} · 0.2.0</span></div>
+        <div className="card settings-card about-card"><h2><Heart size={21} />{t('自由，也透明')}</h2><p>{t('privacy')}</p><div className="about-links"><a href="https://github.com/ZanwingMak/HushNest" target="_blank" rel="noreferrer">{t('查看开源代码')}<ArrowUpRight size={16} /></a><a href="https://github.com/ZanwingMak/HushNest/issues" target="_blank" rel="noreferrer">{t('反馈问题与建议')}<ArrowUpRight size={16} /></a><a href="./audio/FieldRecordings.json" target="_blank" rel="noreferrer">CC0 / Public domain<ArrowUpRight size={16} /></a><a href="./LICENSE.txt" target="_blank" rel="noreferrer">MIT License<ArrowUpRight size={16} /></a></div><span className="version">HushNest {platformName} · {version}</span></div>
       </section>}
       <footer className="page-footer"><p>{t('免费 · 无广告 · 无订阅 · 数据仅在本机')}</p></footer>
     </main>
