@@ -5,6 +5,7 @@ import sharp from 'sharp';
 import { stageAudio } from './stage-audio.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const resources = path.resolve(root, '../HushNest/Resources');
+await copyFile(path.join(resources, 'Assets.xcassets/OutputLandscape.imageset/OutputLandscape.jpg'), path.join(root, 'public/OutputLandscape.jpg'));
 await stageAudio(path.join(root, 'public/audio'));
 await mkdir(path.join(root, 'public/locales'), { recursive: true });
 await copyFile(path.join(resources, 'Assets.xcassets/AppIcon.appiconset/AppIcon.png'), path.join(root, 'public/icon.png'));

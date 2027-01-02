@@ -141,9 +141,9 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     `| Windows x64 | [安装器](${assetURL(release.assets.windows)}) · [完整便携包](${assetURL(release.assets.windowsPortable)}) | 未签名测试包；安装器默认使用当前用户目录。便携版需保留整个解压目录。 |\n` +
     `| macOS 12+ | [通用 DMG](${assetURL(release.assets.macos)}) | Apple Silicon / Intel；当前未公证，系统可能要求确认打开。 |\n` +
     `| Android 9+ | [测试 APK](${assetURL(release.assets.android)}) | 调试签名，非商店正式包；不同签名的旧版可能无法覆盖安装。 |\n` +
-    `| Web / PWA | [在线使用](${config.webApp}) · [静态包](${assetURL(release.assets.web)}) | 不检查耳机；需保持浏览器打开及设备唤醒。静态包通过 HTTP / HTTPS 部署。 |\n` +
+    `| Web / PWA | [在线使用](${config.webApp}) · [静态包](${assetURL(release.assets.web)}) | 仅耳机模式无声计时，允许外放后跟随系统输出。请保持页面打开及设备唤醒。静态包通过 HTTP / HTTPS 部署。 |\n` +
     `| iPhone · iOS 17+ | [TestFlight](${ios.testFlight}) · [iOS ${ios.version} IPA](${assetURL(ios.ipa, ios.tag)}) | TestFlight 名额及外部开放由 Apple 管理；unsigned IPA 需自行签名。 |\n\n` +
-    `桌面使用 MyGo 原生 Go UI 与系统音频播放。无法自动识别耳机时，可二次确认当前输出后继续；没有输出设备不能放行。试听可再次点击停止，内置闹铃采用正常音量片段试听。\n\n` +
+    `桌面使用 MyGo 原生 Go UI 与系统音频播放。首次使用请选择仅耳机或扬声器。Windows 以驱动报告的设备类型为准，Mac 上的蓝牙和 USB 耳机需确认。试听可再次点击停止，内置闹铃采用正常音量片段试听。\n\n` +
     `助眠音为独立长音包：细雨、潮汐、棕噪音及粉红噪音各 10 分钟，林间及夏夜 8 分钟，溪流 6 分钟，炉火 5 分钟。自然音首尾交叉渐变，噪音整段重新生成。原 iOS 保留独立版本及音包。\n\n` +
     `验证：[固定的主分支构建](https://github.com/${repository}/actions/runs/${release.sourceRun})全部四个平台通过；Windows 实际安装及覆盖升级、Windows/macOS 原生窗口和无声解码、Web 离线缓存、Android lint 均已验证。附件由该次 CI 的产物组装，源码提交为 \`${release.sourceCommit}\`。本预览不宣称正式签名、公证或商店上架。\n\n` +
     `[安装与平台说明](${config.homepage}#downloads) · [需求与交付记录](https://github.com/${repository}/blob/main/docs/requirements/2026-11-01-multiplatform.md) · [音源与许可](https://github.com/${repository}/blob/${release.sourceCommit}/cross-platform/THIRD_PARTY_NOTICES.md)\n\n` +

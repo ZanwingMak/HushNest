@@ -27,15 +27,22 @@ public class HushNestPlugin extends Plugin {
     /** 校验用户看到的设备标识，确认和服务命令均在主线程执行。 */
     @PluginMethod public void command(PluginCall call) {
         String action = call.getString("action", "");
+        if (action.equals("output")) {
+            main.post(() -> {
+                if (RestService.selectOutput(getContext(), call.getString("routeToken", ""))) snapshot(call);
+                else call.reject("session-active");
+            });
+            return;
+        }
         if (action.equals("confirmRoute")) {
             main.post(() -> {
                 String expected = call.getString("routeToken", "");
                 android.media.AudioDeviceInfo d = HeadphoneRoute.candidate(getContext());
-                if (expected == null || expected.isEmpty() || d == null || !expected.equals(HeadphoneRoute.token(d))) { call.reject("routeChanged"); return; }
-                RestService.prefs(getContext()).edit().putString("confirmedRoute", expected).apply();
+                if (expected == null || expected.isEmpty() || d == null || !HeadphoneRoute.wireless(d) || !expected.equals(HeadphoneRoute.token(d))) { call.reject("routeChanged"); return; }
+                HeadphoneRoute.confirm(d);
                 d = HeadphoneRoute.approved(getContext());
                 if (d == null || !expected.equals(HeadphoneRoute.token(d))) {
-                    RestService.prefs(getContext()).edit().remove("confirmedRoute").apply(); call.reject("routeChanged"); return;
+                    HeadphoneRoute.confirm(null); call.reject("routeChanged"); return;
                 }
                 snapshot(call);
             });

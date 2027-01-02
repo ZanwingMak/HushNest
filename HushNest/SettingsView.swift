@@ -5,6 +5,7 @@ struct SettingsView: View {
     @EnvironmentObject private var store: RestStore
     @EnvironmentObject private var support: SupportStore
     @Environment(\.openURL) private var openURL
+    @State private var showOutput = false
     @State private var showSupport = false
     @State private var showSound = false
     @State private var showDuration = false
@@ -22,6 +23,14 @@ struct SettingsView: View {
                     }
                 }
                 Section {
+                    Button { showOutput = true } label: {
+                        HStack {
+                            Text(L("闹钟输出"))
+                            Spacer()
+                            Label((store.output ?? .headphones).title, systemImage: (store.output ?? .headphones).symbol)
+                                .foregroundStyle(.secondary)
+                        }.frame(minHeight: 36)
+                    }
                     Button(L("声音与唤醒")) { showSound = true }.accessibilityIdentifier("settings.sound")
                     Button(L("添加常用时长")) { showDuration = true }.accessibilityIdentifier("settings.preset")
                     ForEach(store.preferences.presetDurations, id: \.self) { seconds in
@@ -80,6 +89,7 @@ struct SettingsView: View {
                 }
                 #endif
             }.formStyle(.grouped).scrollContentBackground(.hidden).background(theme.background).navigationTitle(L("我的耳憩"))
+                .sheet(isPresented: $showOutput) { OutputChoice(editing: true) }
                 .sheet(isPresented: $showSupport) { SupportSheet(support: support) }
                 .sheet(isPresented: $showSound) { SoundSheet() }
                 .sheet(isPresented: $showDuration) { DurationSheet().presentationDetents([.large]) }

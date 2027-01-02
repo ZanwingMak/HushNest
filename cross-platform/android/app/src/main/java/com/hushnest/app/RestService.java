@@ -36,7 +36,7 @@ public class RestService extends Service {
     private final AudioDeviceCallback devices = new AudioDeviceCallback() {
         @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] removed) {
             for (AudioDeviceInfo d : removed) if (HeadphoneRoute.token(d).equals(outputToken)) {
-                prefs(RestService.this).edit().remove("confirmedRoute").apply(); fail("routeLost"); break;
+                HeadphoneRoute.confirm(null); fail("routeLost"); break;
             }
         }
     };
@@ -93,7 +93,13 @@ public class RestService extends Service {
     /** 试听保留原用途和截止时间，音量命令只更新已有播放器。 */
     private void apply(JSONObject data) throws Exception {
         String action = data.optString("action"); long now = System.currentTimeMillis();
-        if (data.has("preferences")) { config = data.getJSONObject("preferences"); prefs(this).edit().putString("config", config.toString()).apply(); }
+        if (data.has("preferences")) {
+            JSONObject next = data.getJSONObject("preferences");
+            if (HeadphoneRoute.speaker(this) != "speaker".equals(next.optString("output")) && !action.equals("stop"))
+                throw new IllegalStateException("routeLost");
+            config = next;
+            prefs(this).edit().putString("config", config.toString()).apply();
+        }
         if (action.equals("volume") && session == null) {
             if (previewUntil > now) {
                 previewVolume = (float) Math.min(previewAlarm ? 1 : 0.6, Math.max(previewAlarm ? 0.05 : 0.01,
@@ -110,6 +116,7 @@ public class RestService extends Service {
             requestFocus(); play(data.getString("sound"), false); previewSound = data.getString("sound"); return;
         }
         if (action.equals("start")) {
+            if (previewUntil > 0) { previewUntil = 0; stopAudio(); outputToken = ""; }
             if (session != null) throw new IllegalStateException("session-active");
             if (HeadphoneRoute.approved(this) == null) throw new IllegalStateException("routeLost");
             JSONObject proposed = data.getJSONObject("session");
@@ -209,7 +216,7 @@ public class RestService extends Service {
             try { next.setDataSource(fd.getFileDescriptor(), fd.getStartOffset(), fd.getLength()); } finally { fd.close(); }
         }
         if (!next.setPreferredDevice(target)) throw new IllegalStateException("routeLost");
-        next.addOnRoutingChangedListener(routing -> { if (player == next && prepared) { AudioDeviceInfo actual = next.getRoutedDevice(); if (actual != null && !HeadphoneRoute.token(actual).equals(outputToken)) fail("routeLost"); } }, handler);
+        next.addOnRoutingChangedListener(routing -> { if (player == next && prepared) { AudioDeviceInfo actual = next.getRoutedDevice(); if ((actual == null && routeValidated) || (actual != null && !HeadphoneRoute.token(actual).equals(outputToken))) fail("routeLost"); } }, handler);
         next.setOnPreparedListener(ready -> {
             if (player != next) return;
             AudioDeviceInfo current = HeadphoneRoute.approved(this);
@@ -224,9 +231,22 @@ public class RestService extends Service {
         if (player == null || !prepared) return;
         AudioDeviceInfo actual = player.getRoutedDevice(); AudioDeviceInfo approved = HeadphoneRoute.approved(this);
         if (actual != null && approved != null && HeadphoneRoute.token(actual).equals(outputToken) && HeadphoneRoute.token(approved).equals(outputToken)) { routeValidated = true; player.setVolume(volume, volume); }
-        else { player.setVolume(0, 0); if (System.currentTimeMillis() - preparedAt > 1000) fail("routeLost"); }
+        else { player.setVolume(0, 0); if (routeValidated || System.currentTimeMillis() - preparedAt > 1000) fail("routeLost"); }
     }
     /** 清理播放器及试听标识，停止后滑杆变化不能重新开始音频。 */
+    /** 切换闲置模式前撤销试听和旧设备确认。 */
+    static boolean selectOutput(Context context, String output) {
+        if ((instance != null && instance.session != null) || storedSession(context) != null) return false;
+        if (!"speaker".equals(output) && !"headphones".equals(output)) return false;
+        if (instance != null && instance.previewUntil > 0) {
+            instance.previewUntil = 0;
+            instance.shutdown();
+        }
+        HeadphoneRoute.confirm(null);
+        prefs(context).edit().remove("confirmedRoute").putString("output", output).apply();
+        return true;
+    }
+
     private void stopAudio() {
         previewSound = "";
         MediaPlayer old = player; player = null; prepared = false; routeValidated = false; playbackKey = "";

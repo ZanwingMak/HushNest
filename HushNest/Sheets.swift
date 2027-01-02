@@ -82,7 +82,7 @@ struct SoundSheet: View {
                     }
                     if store.preferences.sleepSound == .custom {
                         Label(library.sounds.first { $0.id == store.preferences.customSleepID }?.name ?? L("自定义声音"), systemImage: "checkmark.circle.fill")
-                        Button(store.previewing == customSleepName ? L("停止试听") : L("试听助眠音（仅耳机）")) { preview(customSleepName, volume: store.preferences.sleepVolume) }
+                        Button(store.previewing == customSleepName ? L("停止试听") : store.speaker ? L("试听声音") : L("试听助眠音（仅耳机）")) { preview(customSleepName, volume: store.preferences.sleepVolume) }
                     }
                     NavigationLink { MediaSheet() } label: { Label(L("我的声音 · 导入音频或视频"), systemImage: "square.and.arrow.down") }.accessibilityIdentifier("media.open")
                     LabeledContent(L("助眠音量"), value: "\(Int(store.preferences.sleepVolume * 100))%")
@@ -91,7 +91,7 @@ struct SoundSheet: View {
                     #if os(macOS)
                     Text(L("计时期间 Mac 可以熄屏。请保持耳憩运行，不要合盖或让 Mac 进入睡眠。"))
                     #else
-                    Text(L("有助眠音：支持锁屏与混音。暂时中断后，系统允许且耳机可用时会自动恢复；已到点则补响。系统未允许恢复时需手动继续。无助眠音：仍无法保证锁屏响铃或震动，开始前需确认风险。"))
+                    Text(store.speaker ? L("助眠音、试听和闹钟都会外放，请先调低音量。") : L("有助眠音：支持锁屏与混音。暂时中断后，系统允许且耳机可用时会自动恢复；已到点则补响。系统未允许恢复时需手动继续。无助眠音：仍无法保证锁屏响铃或震动，开始前需确认风险。"))
                     #endif
                 }
                 Section {
@@ -99,7 +99,7 @@ struct SoundSheet: View {
                         ForEach(AlarmSound.allCases.filter { $0 != .custom || store.preferences.customAlarmID != nil }) { Text($0.title).tag($0) }
                     }.accessibilityIdentifier("alarm.sound")
                     if store.preferences.alarmSound == .custom { Text(library.sounds.first { $0.id == store.preferences.customAlarmID }?.name ?? L("自定义声音")).font(.caption) }
-                    Button(store.previewing == alarmName ? L("停止试听") : L("试听铃声（仅耳机）")) {
+                    Button(store.previewing == alarmName ? L("停止试听") : store.speaker ? L("试听声音") : L("试听铃声（仅耳机）")) {
                         preview(alarmName, volume: store.preferences.alarmVolume)
                     }.accessibilityIdentifier("preview.alarm")
                     LabeledContent(L("提醒音量"), value: "\(Int(store.preferences.alarmVolume * 100))%")
@@ -110,7 +110,7 @@ struct SoundSheet: View {
                     }
                     #endif
                     Toggle(L("持续响铃，直到手动停止"), isOn: $store.preferences.repeatAlarm).accessibilityIdentifier("alarm.repeat")
-                    Text(L("开启后铃声会一直重复，直到结束或稍后提醒。耳机断开或音频中断时停止；关闭时最多提醒 3 分钟。"))
+                    Text(store.speaker ? L("先检查音量，再用短计时试一次。") : L("开启后铃声会一直重复，直到结束或稍后提醒。耳机断开或音频中断时停止；关闭时最多提醒 3 分钟。"))
                         .font(.footnote).foregroundStyle(.secondary).lineSpacing(3)
                     #if os(iOS)
                     if UIDevice.current.userInterfaceIdiom == .phone {
@@ -145,22 +145,23 @@ struct SoundSheet: View {
 }
 
 struct GuideSheet: View {
+    @EnvironmentObject private var store: RestStore
     @Environment(\.nestTheme) private var theme
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    Image(systemName: "headphones").font(.system(size: 52, weight: .light)).foregroundStyle(theme.accent)
-                    Text(L("把安静留给周围，\n把提醒留给自己。"))
+                    Image(systemName: store.speaker ? "speaker.wave.2" : "headphones").font(.system(size: 52, weight: .light)).foregroundStyle(theme.accent)
+                    Text(store.speaker ? L("扬声器") : L("把安静留给周围，\n把提醒留给自己。"))
                         .font(.largeTitle.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
-                    guideRow("01", L("连接你的耳机"), L("支持有线耳机和蓝牙耳机。请确认连接的是耳机，而不是蓝牙音箱或车载设备。开启降噪不影响耳机内的声音。"))
+                    guideRow("01", store.speaker ? L("闹钟输出") : L("连接你的耳机"), store.speaker ? AlarmOutput.speaker.detail : L("支持有线耳机和蓝牙耳机。请确认连接的是耳机，而不是蓝牙音箱或车载设备。开启降噪不影响耳机内的声音。"))
                     #if os(macOS)
                     guideRow("02", L("选择时长，开始休息"), L("计时期间 Mac 可以熄屏。请保持耳憩运行，不要合盖或让 Mac 进入睡眠。"))
                     #else
                     guideRow("02", L("选择时长，开始休息"), L("选择助眠音时支持锁屏并与其他音频混音；不播放助眠音时需先确认锁屏风险；保留尽力预约和无声通知，但挂起后不能保证响铃。首次使用请用 1 分钟计时验证实际表现。"))
                     #endif
-                    guideRow("03", L("到点，轻轻唤醒"), L("铃声逐渐增强，只使用已连接的耳机路由。耳机断开后停止播放。若断连发生在响铃期间，重连后尝试自动续响；休息中断连则需手动继续。"))
+                    guideRow("03", L("到点，轻轻唤醒"), store.speaker ? L("先检查音量，再用短计时试一次。") : L("铃声逐渐增强，只使用已连接的耳机路由。耳机断开后停止播放。若断连发生在响铃期间，重连后尝试自动续响；休息中断连则需手动继续。"))
                     #if os(iOS)
                     guideRow("04", L("AirPods 聆听模式"), L("iOS 未提供应用可用的自动降噪／通透切换接口。休息结束时，可长按 AirPods 耳机柄，或在控制中心长按音量条切换。耳憩无法在锁屏后台自动切换模式。"))
                     #endif

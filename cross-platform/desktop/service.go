@@ -28,6 +28,9 @@ func validSound(sound string, allowNone bool) bool {
 	return allowNone && sound == "none" || slices.Contains(builtinSounds, sound) || strings.HasPrefix(sound, "custom:") && validID(strings.TrimPrefix(sound, "custom:"))
 }
 func normalizePreferences(p Preferences) (Preferences, error) {
+	if p.Output != "speaker" && p.Output != "headphones" {
+		p.Output = ""
+	}
 	if !validSound(p.SleepSound, true) || !validSound(p.AlarmSound, false) {
 		return p, errors.New("invalid-sound")
 	}
@@ -160,7 +163,7 @@ func (s *restService) notify() {
 }
 func (s *restService) routeLocked() error {
 	var route Route
-	if err := s.backend.request("route", nil, &route); err != nil {
+	if err := s.backend.request("route", map[string]any{"speaker": s.state.Preferences.Output == "speaker"}, &route); err != nil {
 		s.route = Route{}
 		return err
 	}
@@ -208,6 +211,13 @@ func (s *restService) command(input CommandInput) (result Snapshot, err error) {
 		if e != nil {
 			return result, e
 		}
+		if p.Output != s.state.Preferences.Output {
+			if s.state.Session != nil {
+				return result, errors.New("session-active")
+			}
+			s.stopAudioLocked()
+			s.lastRoute = 0
+		}
 		s.state.Preferences = p
 	}
 	p := s.state.Preferences
@@ -220,6 +230,9 @@ func (s *restService) command(input CommandInput) (result Snapshot, err error) {
 	}
 	switch input.Action {
 	case "confirmRoute":
+		if p.Output == "speaker" {
+			return result, errors.New("routeLost")
+		}
 		if v != nil && v.Phase != "paused" && v.Phase != "blocked" {
 			return result, errors.New("session-active")
 		}
@@ -296,7 +309,7 @@ func (s *restService) command(input CommandInput) (result Snapshot, err error) {
 		if slices.Contains(builtinAlarms, input.Sound) {
 			start = alarmPreviewStart
 		}
-		err = s.backend.request("play", map[string]any{"sound": input.Sound, "volume": min(1, max(0.01, input.Volume)), "alarm": alarm, "preview": true, "startSeconds": start, "previewSeconds": previewSeconds}, nil)
+		err = s.backend.request("play", map[string]any{"speaker": p.Output == "speaker", "token": s.route.Token, "sound": input.Sound, "volume": min(1, max(0.01, input.Volume)), "alarm": alarm, "preview": true, "startSeconds": start, "previewSeconds": previewSeconds}, nil)
 		if err == nil {
 			s.previewUntil = time.Now().UnixMilli() + previewSeconds*1000
 			s.previewSound = input.Sound
@@ -350,7 +363,7 @@ func (s *restService) tickLocked(now int64) error {
 		if key != s.audioKey {
 			s.stopAudioLocked()
 			if sound != "none" {
-				if err := s.backend.request("play", map[string]any{"sound": sound, "volume": volume, "alarm": alarm, "preview": false}, nil); err != nil {
+				if err := s.backend.request("play", map[string]any{"speaker": p.Output == "speaker", "token": s.route.Token, "sound": sound, "volume": volume, "alarm": alarm, "preview": false}, nil); err != nil {
 					s.blockLocked(now, "audioError")
 					return err
 				}

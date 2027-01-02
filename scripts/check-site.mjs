@@ -64,6 +64,7 @@ try {
   await page.goto(origin + prefix + 'terms.html');
   assert.match(await page.locator('main').innerText(), /调试签名/);
   await page.goto(origin + prefix + 'app/');
+  await page.getByRole('button', { name: '使用无声计时' }).click();
   await page.getByRole('heading', { name: '好好休息.' }).waitFor();
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, { timeout: 15000 });
   const app = await page.evaluate(async () => {

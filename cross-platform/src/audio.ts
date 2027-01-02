@@ -4,6 +4,13 @@ export class AudioEngine {
   private player: HTMLAudioElement | null = null;
   private objectUrl: string | null = null;
   private generation = 0;
+  private allowed = false;
+
+  /** 浏览器无法核验输出，只有明确许可外放后才允许创建播放器。 */
+  allowSpeaker(value: boolean) {
+    if (!value) this.stop();
+    this.allowed = value;
+  }
   private previewTimeout: ReturnType<typeof setTimeout> | null = null;
   private previewAlarm: boolean | null = null;
   private onFailure: () => void;
@@ -15,12 +22,12 @@ export class AudioEngine {
     this.previewAlarm = null;
     if (this.player) { this.player.pause(); this.player.removeAttribute('src'); this.player.load(); this.player = null; }
     if (this.objectUrl) { URL.revokeObjectURL(this.objectUrl); this.objectUrl = null; }
-    navigator.vibrate?.(0);
+    if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(0);
   }
   /** 按所选音量试听；正式提醒保留渐强，异步媒体仍受停止操作保护。 */
   async play(sound: string, volume: number, alarm = false, preview = false) {
     this.stop();
-    if (sound === 'none') return;
+    if (!this.allowed || sound === 'none') return;
     this.previewAlarm = preview ? alarm : null;
     const generation = this.generation;
     let url: string;

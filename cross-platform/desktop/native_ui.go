@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 )
 
 type soundChoice struct{ id, name string }
@@ -23,24 +24,26 @@ var alarmChoices = []soundChoice{{"dawn", "晨光"}, {"bell", "风铃"}, {"orbit
 // All fields of nativeApp are owned by the UI thread. Workers publish results
 // through Window.Update; only restService's own locked state crosses threads.
 type nativeApp struct {
-	service                  *restService
-	window                   *mygo.Window
-	preferences              Preferences
-	settings                 nativeSettings
-	dictionaries             map[string]map[string]string
-	sleepDurations           map[string]float64
-	snapshot                 Snapshot
-	page                     string
-	mode                     string
-	target                   time.Time
-	minutes, seconds         float64
-	minuteDraft, secondDraft string
-	busy                     bool
-	errorText                string
-	dirty                    bool
-	dirtyAt                  time.Time
-	afterRender              func()
-	confirmHeadphones        func(Route) bool
+	landscape                    ui.ImageSource
+	choosingOutput, draftSpeaker bool
+	service                      *restService
+	window                       *mygo.Window
+	preferences                  Preferences
+	settings                     nativeSettings
+	dictionaries                 map[string]map[string]string
+	sleepDurations               map[string]float64
+	snapshot                     Snapshot
+	page                         string
+	mode                         string
+	target                       time.Time
+	minutes, seconds             float64
+	minuteDraft, secondDraft     string
+	busy                         bool
+	errorText                    string
+	dirty                        bool
+	dirtyAt                      time.Time
+	afterRender                  func()
+	confirmHeadphones            func(Route) bool
 }
 
 func newNativeApp(service *restService, resources string) (*nativeApp, error) {
@@ -54,6 +57,10 @@ func newNativeApp(service *restService, resources string) (*nativeApp, error) {
 	service.mu.Unlock()
 	a := &nativeApp{service: service, preferences: preferences, settings: settings, dictionaries: dictionaries,
 		snapshot: service.snapshot(), page: "rest", mode: "countdown", target: time.Now().Add(30 * time.Minute)}
+	a.choosingOutput = preferences.Output == ""
+	if data, err := os.ReadFile(filepath.Join(resources, "OutputLandscape.jpg")); err == nil {
+		a.landscape, _ = ui.DecodeImage(data)
+	}
 	a.sleepDurations = loadSleepDurations(resources)
 	a.setDuration(a.preferences.Duration)
 	if settingsErr != nil {
@@ -131,6 +138,8 @@ func (a *nativeApp) launchWithError(kind string, work func() error, done func(),
 func (a *nativeApp) showError(kind string, err error) {
 	key := "操作未完成，请重试。"
 	switch {
+	case a.preferences.Output == "speaker" && strings.Contains(err.Error(), "routeLost"):
+		key = "请先在系统中选择扬声器。"
 	case strings.Contains(err.Error(), "routeLost"):
 		key = "当前没有可用耳机，声音已停止。连接后请手动继续。"
 	case strings.Contains(err.Error(), "routeChanged"):
@@ -144,6 +153,23 @@ func (a *nativeApp) showError(kind string, err error) {
 	}
 	a.errorText = a.t(key)
 }
+
+// chooseOutput 先由服务停止试听并保存输出，再返回原页面。
+func (a *nativeApp) chooseOutput() {
+	if a.snapshot.Session != nil || a.busy {
+		return
+	}
+	p := a.preferences
+	p.Output = "headphones"
+	if a.draftSpeaker {
+		p.Output = "speaker"
+	}
+	a.launch("storage", func() error {
+		_, err := a.service.command(CommandInput{Action: "volume", Preferences: &p})
+		return err
+	}, func() { a.preferences = p; a.choosingOutput = false })
+}
+
 func (a *nativeApp) save() {
 	p, settings := a.preferences, a.settings.clone()
 	a.dirty = false

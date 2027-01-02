@@ -29,6 +29,7 @@ final class AudioGuard {
     var pending = Data()
     var pendingOffset = 0
     var selectedToken = ""
+    var playingSpeaker = false
     var confirmedToken = ""
     var observedToken = ""
     var previewEnd = Date.distantFuture
@@ -133,7 +134,8 @@ final class AudioGuard {
         guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr else { return "" }
         return value as String
     }
-    func route() -> OutputRoute {
+    /// 分开校验外放和耳机，不能手动把内置扬声器确认为耳机。
+    func route(speaker: Bool = false) -> OutputRoute {
         let empty = OutputRoute(connected: false, verified: false, name: "", token: "", requiresConfirmation: false)
         guard let device = uintProperty(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDefaultOutputDevice), device != kAudioObjectUnknown,
               uintProperty(device, kAudioDevicePropertyDeviceIsAlive) == 1 else { confirmedToken = ""; observedToken = ""; return empty }
@@ -143,7 +145,13 @@ final class AudioGuard {
         if uid != observedToken { confirmedToken = ""; observedToken = uid }
         let name = stringProperty(device, kAudioObjectPropertyName)
         let wired = transport == kAudioDeviceTransportTypeBuiltIn && uintProperty(device, kAudioDevicePropertyJackIsConnected, scope: kAudioDevicePropertyScopeOutput) == 1
-        let needsConfirmation = !wired
+        if speaker {
+            confirmedToken = ""
+            let source = uintProperty(device, kAudioDevicePropertyDataSource, scope: kAudioDevicePropertyScopeOutput)
+            let builtIn = transport == kAudioDeviceTransportTypeBuiltIn && !wired && (source == 0x6973706B || uid == "BuiltInSpeakerDevice")
+            return OutputRoute(connected: builtIn, verified: builtIn, name: name, token: uid, requiresConfirmation: false)
+        }
+        let needsConfirmation = [kAudioDeviceTransportTypeBluetooth, kAudioDeviceTransportTypeBluetoothLE, kAudioDeviceTransportTypeUSB].contains(transport)
         return OutputRoute(connected: wired || needsConfirmation && confirmedToken == uid, verified: wired, name: name, token: uid, requiresConfirmation: needsConfirmation)
     }
     func stop() {
@@ -200,8 +208,10 @@ final class AudioGuard {
         try check(AudioQueueEnqueueBuffer(queue, buffer, 0, nil))
     }
     func play(_ input: [String: Any]) throws {
-        stop(); let current = route()
-        guard current.connected else { throw GuardError.noHeadphones }
+        stop()
+        playingSpeaker = input["speaker"] as? Bool == true
+        let current = route(speaker: playingSpeaker)
+        guard current.connected, input["token"] as? String == current.token else { throw GuardError.noHeadphones }
         guard let sound = input["sound"] as? String else { throw GuardError.invalidSound }
         let custom = sound.hasPrefix("custom:")
         let stored = try storedSound(sound)
@@ -232,7 +242,7 @@ final class AudioGuard {
             var buffer: AudioQueueBufferRef?; try check(AudioQueueAllocateBuffer(queue, bufferBytes, &buffer))
             guard let buffer else { throw GuardError.invalidMedia }; try fill(queue, buffer)
         }
-        let verified = route(); guard verified.connected && verified.token == selectedToken else { throw GuardError.noHeadphones }
+        let verified = route(speaker: playingSpeaker); guard verified.connected && verified.token == selectedToken else { throw GuardError.noHeadphones }
         let volume = max(0, min(1, input["volume"] as? Double ?? 0.1))
         try check(AudioQueueSetParameter(queue, kAudioQueueParam_Volume, Float(volume)))
         try check(AudioQueueStart(queue, nil))
@@ -245,13 +255,13 @@ final class AudioGuard {
             id = (input["id"] as? NSNumber)?.int64Value ?? 0
             var result: Any = NSNull()
             switch action {
-            case "route": result = try JSONSerialization.jsonObject(with: JSONEncoder().encode(route()))
+            case "route": result = try JSONSerialization.jsonObject(with: JSONEncoder().encode(route(speaker: input["speaker"] as? Bool == true)))
             case "inspect":
                 guard let sound = input["sound"] as? String else { throw GuardError.invalidMedia }
                 result = try inspect(sound, start: try number(input, "startSeconds", 0, 7200), sampleSeconds: try number(input, "sampleSeconds", 0, 4))
             case "confirmRoute":
                 let current = route()
-                guard let expected = input["token"] as? String, !expected.isEmpty, expected == current.token else { throw GuardError.noHeadphones }
+                guard let expected = input["token"] as? String, current.requiresConfirmation, !expected.isEmpty, expected == current.token else { throw GuardError.noHeadphones }
                 confirmedToken = current.token
             case "play": try play(input)
             case "stop": stop()
@@ -266,7 +276,7 @@ final class AudioGuard {
         monitor.schedule(deadline: .now(), repeating: .milliseconds(100))
         monitor.setEventHandler { [weak self] in
             guard let self else { return }
-            let current = self.route()
+            let current = self.route(speaker: self.playingSpeaker)
             guard self.output != nil else { return }
             if Date() >= self.previewEnd { self.stop(); return }
             if !current.connected || current.token != self.selectedToken { self.lost() }

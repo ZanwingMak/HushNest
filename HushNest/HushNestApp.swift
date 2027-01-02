@@ -8,7 +8,7 @@ struct HushNestApp: App {
     @StateObject private var support: SupportStore
     @Environment(\.scenePhase) private var phase
 
-    /// 生产构建只使用真实耳机；Debug UI 自动化使用完全无声的音频替身。
+    /// 生产构建检查真实音频输出；Debug UI 自动化使用完全无声的音频替身。
     init() {
         _library = StateObject(wrappedValue: Self.makeLibrary())
         _support = StateObject(wrappedValue: SupportStore())

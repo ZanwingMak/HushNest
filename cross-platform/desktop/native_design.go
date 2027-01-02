@@ -43,6 +43,7 @@ var nestIcons = map[string]*ui.SVG{
 	"library":    nestSVG(`<path d="M5 17V7m5 13V4m5 13V7m5 7v-4"/>`),
 	"history":    nestSVG(`<path d="M19.5 4.5C9 3 4 8 5.5 14.5c1 4.5 6.5 5 9.5 2S19 9 19.5 4.5Z"/><path d="m4 21 10-11"/>`),
 	"settings":   nestSVG(`<path d="M4 6h4m4 0h8M4 12h10m4 0h2M4 18h2m4 0h10"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>`),
+	"speaker":    nestSVG(`<path d="M3 9h4l5-4v14l-5-4H3Z"/><path d="M16 8q4 4 0 8M19 5q7 7 0 14"/>`),
 	"headphones": nestSVG(`<path d="M4 14v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="12" width="4" height="8" rx="2"/><rect x="17" y="12" width="4" height="8" rx="2"/>`),
 	"play":       nestSVG(`<path d="m9 5 11 7-11 7Z"/>`),
 	"stop":       nestSVG(`<rect x="6" y="6" width="12" height="12" rx="2"/>`),
@@ -142,6 +143,10 @@ func (a *nativeApp) render(c *ui.Context) {
 	width, _ := c.Size()
 	compact := width < 900
 	ui.Row(c).Fill().Font(t.Font).FontWeight(400).Lang(a.preferences.Language).FontSize(t.FontSize).TextColor(t.Text).AlignItems(ui.Stretch).Gap(0).Children(func() {
+		if a.choosingOutput && a.snapshot.Session == nil {
+			a.outputPicker(c, width)
+			return
+		}
 		if !compact {
 			a.sidebar(c)
 		}
@@ -400,6 +405,9 @@ func (a *nativeApp) timerPanel(c *ui.Context) {
 				if session.Reason != nil && *session.Reason == "audioError" {
 					key = "声音已停止，请检查耳机或重新选择声音。"
 				}
+				if a.preferences.Output == "speaker" {
+					key = "输出已变化，声音已停止。"
+				}
 				nestText(c, a.t(key)).FontSize(a.textSize(13)).MaxWidth(330).TextAlign(ui.Center).TextColor(t.Warning)
 			}
 			if a.busy {
@@ -427,6 +435,9 @@ func (a *nativeApp) timerActions(c *ui.Context) {
 			label, action := "暂停一下", "pause"
 			if s.Phase == PhasePaused || s.Phase == PhaseBlocked {
 				label, action = "确认耳机，继续休息", "resume"
+				if a.preferences.Output == "speaker" {
+					label = "继续休息"
+				}
 			}
 			if s.Phase == PhaseRinging {
 				label, action = a.t("再休息 %@ 分钟", a.preferences.SnoozeMinutes), "snooze"
@@ -441,9 +452,69 @@ func (a *nativeApp) timerActions(c *ui.Context) {
 	})
 }
 
+// outputPicker 首次启动与设置共用同一界面，不在选择过程中播放声音。
+func (a *nativeApp) outputPicker(c *ui.Context, width float32) {
+	t := c.Theme()
+	w := min(width-48, float32(510))
+	ui.Scroll(c.Key("output")).Grow(1).AlignItems(ui.Center).Padding(24).Children(func() {
+		ui.Column(c).Width(w).Gap(14).Children(func() {
+			if a.preferences.Output != "" {
+				nestButton(c, a.t("取消")).Disabled(a.busy).OnClick(func() { a.choosingOutput = false })
+			}
+			if a.landscape != nil {
+				ui.Image(c, a.landscape).Size(w, w/3).Radius(16).Fit(ui.Cover)
+			}
+			nestText(c, a.t("在哪里响铃？")).FontSize(a.textSize(26)).FontWeight(600)
+			for _, item := range []struct{ label, hint, icon string }{
+				{"仅耳机", "断开耳机即停止，不切换到扬声器。", "headphones"},
+				{"扬声器", "助眠音、试听和闹钟都会外放，请先调低音量。", "speaker"},
+			} {
+				speaker := item.icon == "speaker"
+				selected := a.draftSpeaker == speaker
+				button := nestButton(c.Key(item.icon), "").Label(a.t(item.label)).Gap(14).Padding(14).Radius(14).Background(t.Background).Border(1, t.Border).Disabled(a.busy)
+				if selected {
+					button.Border(2, t.Accent).Background(t.Accent.Alpha(.06))
+				}
+				button.Children(func() {
+					nestIcon(c, item.icon, 24, t.Accent)
+					ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
+						nestText(c, a.t(item.label)).FontWeight(600)
+						nestText(c, a.t(item.hint)).TextColor(t.TextMuted).FontSize(a.textSize(13))
+					})
+					if selected {
+						nestIcon(c, "check", 18, t.Accent)
+					}
+				}).OnClick(func() { a.draftSpeaker = speaker })
+			}
+			warning, action := "请确认连接的是耳机，部分音箱也会被识别为耳机。", "使用耳机"
+			if a.draftSpeaker {
+				warning, action = "先检查音量，再用短计时试一次。", "确认外放"
+			}
+			nestText(c, a.t(warning)).FontSize(a.textSize(13)).TextColor(t.TextMuted)
+			if a.errorText != "" {
+				nestText(c, a.errorText).TextColor(t.Danger)
+			}
+			nestPrimaryButton(c, a.t(action)).Height(48).Disabled(a.busy).OnClick(a.chooseOutput)
+			nestText(c, a.t("可在设置中更改。")).FontSize(a.textSize(12)).TextColor(t.TextMuted)
+		})
+	})
+}
+
 // routeControls 紧凑呈现耳机状态、设备名称与检查入口。
 func (a *nativeApp) routeControls(c *ui.Context) {
 	t, route := c.Theme(), a.snapshot.Route
+	if a.preferences.Output == "speaker" {
+		ui.Row(c).Gap(10).Children(func() {
+			nestIcon(c, "speaker", 20, t.Accent)
+			nestText(c, a.t("扬声器")).FontWeight(600)
+		})
+		hint := "请先在系统中选择扬声器。"
+		if route.Connected {
+			hint = "外放已开启，请留意音量"
+		}
+		nestText(c, a.t(hint)).FontSize(a.textSize(13)).TextColor(t.TextMuted)
+		return
+	}
 	label, color := "尚未连接耳机", t.TextMuted
 	if !route.Connected && route.Token != "" && route.RequiresConfirmation {
 		label = "尚未识别到耳机"
@@ -764,6 +835,20 @@ func (a *nativeApp) statTile(c *ui.Context, icon, title string, value int) {
 // settingsPage 将主题、语言与提醒设置分别成组。
 func (a *nativeApp) settingsPage(c *ui.Context) {
 	t := c.Theme()
+	a.card(c, "闹钟输出", func() {
+		speaker := a.preferences.Output == "speaker"
+		title := "仅耳机"
+		if speaker {
+			title = "扬声器"
+		}
+		nestButton(c, a.t(title)).Height(40).Disabled(a.busy || a.snapshot.Session != nil).OnClick(func() {
+			a.draftSpeaker = speaker
+			a.choosingOutput = true
+		})
+		if a.snapshot.Session != nil {
+			nestText(c, a.t("结束休息后可更改输出。")).TextColor(t.TextMuted)
+		}
+	})
 	a.card(c, "心情与色彩", func() {
 		ui.Row(c).Gap(12).Wrap().Children(func() {
 			for _, choice := range []soundChoice{{"pine", "松林"}, {"ocean", "海湾"}, {"dusk", "暮紫"}, {"rose", "玫瑰"}} {

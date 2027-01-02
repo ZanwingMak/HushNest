@@ -209,7 +209,7 @@ final class HushNestUITests: XCTestCase {
 
     /// 使用真实扬声器路由拍摄正式商店截图，只操作界面且不启动播放。
     func testAppStoreScreenshotsWithoutAudio() {
-        app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN", "-alarmOutput", "headphones"]
         app.launch()
         XCTAssertTrue(app.buttons["route.status"].waitForExistence(timeout: 5))
         screenshot("store-01-rest")
@@ -444,7 +444,7 @@ final class HushNestUITests: XCTestCase {
 
     /// 不使用耳机替身，验证真实音频路由在扬声器环境阻止开始和试听。
     func testRealSpeakerRouteBlocksPlaybackThroughUI() {
-        app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN", "-alarmOutput", "headphones"]
         app.launch()
         XCTAssertTrue(app.buttons["route.status"].label.contains("连接耳机"))
         screenshot("11-real-home")

@@ -40,7 +40,8 @@ async function androidBridge(page: Page) {
   await page.reload();
 }
 
-test.beforeEach(async ({ page }) => {
+// 原生桥接用例选择仅耳机，浏览器有声用例显式授权外放并继续使用无声替身。
+test.beforeEach(async ({ page }, testInfo) => {
   await page.addInitScript(() => {
     // Exercise timer/UI transitions without outputting audio on the developer's machine.
     window.HTMLMediaElement.prototype.play = async function () {
@@ -51,6 +52,12 @@ test.beforeEach(async ({ page }) => {
     };
   });
   await page.goto('/');
+  if (/^(Android|macOS|native desktop)/.test(testInfo.title)) {
+    await page.getByRole('button', { name: '使用无声计时' }).click();
+  } else {
+    await page.getByRole('button', { name: /^扬声器 / }).click();
+    await page.getByRole('button', { name: '确认外放' }).click();
+  }
   await expect(page.getByRole('heading', { name: '好好休息.' })).toBeVisible();
 });
 

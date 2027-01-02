@@ -29,6 +29,7 @@ for (const language of ['zh-Hans', 'zh-Hant', 'en', 'ja', 'ko', 'es']) {
   await writeFile(path.join(root, 'resources/locales', `${language}.json`), JSON.stringify(dictionary));
 }
 await mkdir(path.join(root, 'desktop/bin'), { recursive: true });
+await copyFile(path.join(original, 'Assets.xcassets/OutputLandscape.imageset/OutputLandscape.jpg'), path.join(root, 'resources/OutputLandscape.jpg'));
 await copyFile(path.join(original, 'Assets.xcassets/AppIcon.appiconset/AppIcon.png'), path.join(root, 'resources/icon.png'));
 await sharp(path.join(root, 'resources/icon.png')).resize(32, 32).png().toFile(path.join(root, 'resources/tray.png'));
 await copyFile(path.join(root, 'THIRD_PARTY_NOTICES.md'), path.join(root, 'resources/THIRD_PARTY_NOTICES.md'));

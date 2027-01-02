@@ -4,15 +4,19 @@ struct RootView: View {
     @Environment(\.nestTheme) private var theme
     @EnvironmentObject private var store: RestStore
     var body: some View {
-        TabView {
-            RestView().tabItem { Label(L("休息"), systemImage: "moon.zzz") }.accessibilityIdentifier("tab.rest")
-            HistoryView().tabItem { Label(L("足迹"), systemImage: "leaf") }.accessibilityIdentifier("tab.history")
-            SettingsView().tabItem { Label(L("设置"), systemImage: "slider.horizontal.3") }.accessibilityIdentifier("tab.settings")
+        if store.output == nil && !store.isTesting && store.session == nil {
+            OutputChoice()
+        } else {
+            TabView {
+                RestView().tabItem { Label(L("休息"), systemImage: "moon.zzz") }.accessibilityIdentifier("tab.rest")
+                HistoryView().tabItem { Label(L("足迹"), systemImage: "leaf") }.accessibilityIdentifier("tab.history")
+                SettingsView().tabItem { Label(L("设置"), systemImage: "slider.horizontal.3") }.accessibilityIdentifier("tab.settings")
+            }
+            .onAppear { store.reconnectHeadphones() }
+            .alert(L("暂时无法开始"), isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
+                Button(L("知道了"), role: .cancel) { store.errorMessage = nil }
+            } message: { Text(store.errorMessage ?? "") }
         }
-        .onAppear { store.reconnectHeadphones() }
-        .alert(L("暂时无法开始"), isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
-            Button(L("知道了"), role: .cancel) { store.errorMessage = nil }
-        } message: { Text(store.errorMessage ?? "") }
     }
 }
 
@@ -26,6 +30,10 @@ struct RestView: View {
     @State private var confirmConnection = false
     #if os(macOS)
     @State private var pendingDevice: MacOutput.Device?
+    #else
+    @State private var bluetoothUID = ""
+    @State private var bluetoothName = ""
+    @State private var confirmBluetooth = false
     #endif
     @State private var confirmSilent = false
     @State private var showDuration = false
@@ -71,6 +79,13 @@ struct RestView: View {
                 Button(L("取消"), role: .cancel) {}
             } message: { Text(LF("请确认 %@ 是耳机，音箱或车载设备会外放。", pendingDevice?.name ?? "")) }
             #else
+            .alert(L("确认这是耳机"), isPresented: $confirmBluetooth) {
+                Button(L("确认这是耳机")) {
+                    (store.audio as? HeadphoneAudio)?.confirmBluetooth(bluetoothUID)
+                    store.reconnectHeadphones()
+                }
+                Button(L("取消"), role: .cancel) {}
+            } message: { Text(LF("请确认 %@ 是耳机，音箱或车载设备会外放。", bluetoothName)) }
             .alert(L("尝试将耳机切到 iPhone？"), isPresented: $confirmConnection) {
                 Button(L("我已戴上耳机，尝试播放音频触发连接")) { store.attemptHeadphoneConnection() }
                     .accessibilityIdentifier("connection.confirm")
@@ -89,7 +104,7 @@ struct RestView: View {
             .confirmationDialog(L("结束这次休息？"), isPresented: $cancelConfirmation, titleVisibility: .visible) {
                 Button(L("结束休息"), role: .destructive) { store.finish(completed: false) }.accessibilityIdentifier("session.confirmEnd")
                 Button(L("继续休息"), role: .cancel) {}
-            } message: { Text(L("计时和耳机内的声音都会停止。")) }
+            } message: { if !store.speaker { Text(L("计时和耳机内的声音都会停止。")) } }
         }
     }
 
@@ -223,6 +238,7 @@ struct RestView: View {
     }
 
     private var routeDetail: String {
+        if store.speaker { return store.outputReady ? L("先检查音量，再用短计时试一次。") : L("请先在系统中选择扬声器。") }
         #if os(macOS)
         if let device = (store.audio as? HeadphoneAudio)?.output.current { return device.name }
         #endif
@@ -236,18 +252,18 @@ struct RestView: View {
                 Button {
                     store.reconnectHeadphones()
                     #if os(macOS)
-                    if !store.hasHeadphones { chooseMacOutput() }
+                    if !store.outputReady { chooseMacOutput() }
                     #else
-                    if !store.hasHeadphones && store.session == nil && !store.isConnecting { confirmConnection = true }
+                    if !store.speaker && !store.hasHeadphones && !store.isConnecting { requestHeadphones() }
                     #endif
                 } label: {
                     HStack(spacing: 10) {
-                        Image(systemName: store.hasHeadphones ? "headphones" : "headphones.slash")
+                        Image(systemName: store.speaker ? "speaker.wave.2" : store.hasHeadphones ? "headphones" : "headphones.slash")
                             .font(.title3).foregroundStyle(theme.accent).frame(width: 24)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(store.hasHeadphones ? L("耳机已就绪") : L("尚未连接耳机")).font(.subheadline.weight(.semibold))
+                            Text(store.speaker ? L("扬声器") : store.hasHeadphones ? L("耳机已就绪") : L("尚未连接耳机")).font(.subheadline.weight(.semibold))
                                 .fixedSize(horizontal: false, vertical: true)
-                            if store.hasHeadphones || !showHelp {
+                            if store.speaker || store.hasHeadphones || !showHelp {
                                 Text(routeDetail)
                                     .font(.footnote).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                                     .truncationMode(.middle)
@@ -259,16 +275,16 @@ struct RestView: View {
                 #if os(macOS)
                 Button { chooseMacOutput() } label: {
                     Image(systemName: "speaker.wave.2").frame(width: 44, height: 44)
-                }.buttonStyle(.plain).help(L("选择耳机输出")).accessibilityLabel(L("选择耳机输出"))
+                }.buttonStyle(.plain).help(store.speaker ? L("请选择播放设备") : L("选择耳机输出")).accessibilityLabel(store.speaker ? L("请选择播放设备") : L("选择耳机输出"))
                 if showHelp { guideButton }
                 #else
-                if !store.hasHeadphones && store.session == nil && !store.isConnecting {
-                    Button { confirmConnection = true } label: {
+                if !store.speaker && !store.hasHeadphones && store.session == nil && !store.isConnecting {
+                    Button { requestHeadphones() } label: {
                         Image(systemName: "link").frame(width: 44, height: 44)
                     }.accessibilityLabel(L("已戴上耳机？尝试连接")).accessibilityIdentifier("connection.open")
                 }
                 if showHelp { guideButton }
-                RoutePicker().frame(width: 44, height: 44).accessibilityLabel(L("选择耳机输出"))
+                RoutePicker().frame(width: 44, height: 44).accessibilityLabel(store.speaker ? L("请选择播放设备") : L("选择耳机输出"))
                 #endif
             }
             if let message = store.connectionMessage, !store.hasHeadphones {
@@ -291,12 +307,21 @@ struct RestView: View {
     #if os(macOS)
     /// 外接设备要逐一确认，内置扬声器只能前往系统声音设置。
     private func chooseMacOutput() {
-        if let output = (store.audio as? HeadphoneAudio)?.output, let device = output.current, output.verified == nil {
+        if !store.speaker, let output = (store.audio as? HeadphoneAudio)?.output, let device = output.current, output.verified == nil {
             pendingDevice = device
             confirmConnection = true
         } else if let url = URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension") {
             NSWorkspace.shared.open(url)
         }
+    }
+    #else
+    /// 蓝牙设备需明确确认，弹窗开启后更换设备会导致授权失效。
+    private func requestHeadphones() {
+        if let port = (store.audio as? HeadphoneAudio)?.pendingBluetooth {
+            bluetoothName = port.portName
+            bluetoothUID = port.uid
+            confirmBluetooth = true
+        } else if store.session == nil { confirmConnection = true }
     }
     #endif
 
@@ -495,10 +520,10 @@ struct RestView: View {
         let message = L("Mac 合盖或休眠会中断提醒")
         #else
         let message = store.preferences.sleepSound == .none ? L("无助眠音：锁屏提醒无法保证") :
-            (UIDevice.current.userInterfaceIdiom == .pad ? L("仅耳机播放，断连即停止") : L("手机不外放，断连即停止"))
+            store.speaker ? L("外放已开启，请留意音量") : (UIDevice.current.userInterfaceIdiom == .pad ? L("仅耳机播放，断连即停止") : L("手机不外放，断连即停止"))
         #endif
         return Label(message,
-              systemImage: store.preferences.sleepSound == .none ? "exclamationmark.circle" : "speaker.slash")
+              systemImage: store.preferences.sleepSound == .none ? "exclamationmark.circle" : store.speaker ? "speaker.wave.2" : "speaker.slash")
             .font(.footnote).foregroundStyle(.secondary).lineSpacing(2)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
@@ -518,7 +543,7 @@ struct RestView: View {
                     Button {
                         if session.phase == .resting { store.pause() } else { store.resume() }
                     } label: {
-                        Label(session.phase == .resting ? L("暂停一下") : (typeSize.isAccessibilitySize ? L("继续休息") : L("确认耳机，继续休息")), systemImage: session.phase == .resting ? "pause.fill" : "play.fill")
+                        Label(session.phase == .resting ? L("暂停一下") : (store.speaker || typeSize.isAccessibilitySize ? L("继续休息") : L("确认耳机，继续休息")), systemImage: session.phase == .resting ? "pause.fill" : "play.fill")
                     }.buttonStyle(NestButtonStyle()).accessibilityIdentifier("session.toggle")
                         .keyboardShortcut(.return, modifiers: .command)
                     Button(L("结束这次休息")) { cancelConfirmation = true }
@@ -527,14 +552,15 @@ struct RestView: View {
             } else {
                 Button {
                     #if os(iOS)
+                    if (store.audio as? HeadphoneAudio)?.pendingBluetooth != nil { requestHeadphones(); return }
                     if store.preferences.sleepSound == .none { confirmSilent = true; return }
                     #else
-                    if !store.hasHeadphones { chooseMacOutput(); return }
+                    if !store.outputReady { chooseMacOutput(); return }
                     #endif
                     store.start(duration: selectedDuration)
                 } label: {
                     #if os(macOS)
-                    Label(store.hasHeadphones ? L("开始休息") : L("选择耳机输出"), systemImage: store.hasHeadphones ? "play.fill" : "headphones")
+                    Label(store.outputReady ? L("开始休息") : store.speaker ? L("请选择播放设备") : L("选择耳机输出"), systemImage: store.outputReady ? "play.fill" : "speaker.wave.2")
                     #else
                     Label(typeSize.isAccessibilitySize ? L("开始休息") : L("开始我的片刻安静"), systemImage: "play.fill")
                     #endif

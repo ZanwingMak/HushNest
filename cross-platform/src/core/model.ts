@@ -18,6 +18,7 @@ export const alarmSounds = [
 export type Phase = 'resting' | 'paused' | 'ringing' | 'blocked';
 export type Language = 'zh-Hans' | 'zh-Hant' | 'en' | 'ja' | 'ko' | 'es';
 export interface Preferences {
+  output?: 'headphones' | 'speaker';
   duration: number; presets: number[]; sleepSound: string; alarmSound: string;
   sleepVolume: number; alarmVolume: number; snoozeMinutes: number;
   repeatAlarm: boolean; vibration: boolean; theme: 'forest' | 'ocean' | 'dusk' | 'rose';
@@ -47,6 +48,7 @@ export function normalizePreferences(raw: unknown): Preferences {
   const sound = (value: unknown, options: readonly (readonly string[])[], fallback: string) =>
     typeof value === 'string' && (options.some(s => s[0] === value) || /^custom:[\da-f-]{36}$/.test(value)) ? value : fallback;
   return {
+    ...(p.output === 'speaker' || p.output === 'headphones' ? { output: p.output } : {}),
     duration: Math.round(finite(p.duration, 1800, 1, 43200)),
     presets: Array.isArray(p.presets) ? [...new Set(p.presets.filter(n => Number.isInteger(n) && n >= 1 && n <= 43200))].sort((a, b) => a - b) : [...defaultPreferences.presets],
     sleepSound: sound(p.sleepSound, sleepSounds, 'rain'), alarmSound: sound(p.alarmSound, alarmSounds, 'dawn'),

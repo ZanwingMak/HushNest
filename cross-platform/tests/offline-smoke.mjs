@@ -19,6 +19,7 @@ try {
   const context = await browser.newContext({ locale: 'zh-CN' }); const page = await context.newPage();
   const origin = `http://127.0.0.1:${server.address().port}`;
   await page.goto(origin);
+  await page.getByRole('button', { name: '使用无声计时' }).click();
   // Simulate audio cached by the previous release before activation finishes.
   await page.evaluate(async () => {
     const old = await caches.open('hushnest-audio-v1');

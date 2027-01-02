@@ -36,7 +36,10 @@ final class MacOutput {
     }
 
     /// 只接受有线耳机插孔或用户可明确确认的蓝牙、USB 设备。
-    var current: Device? {
+    var current: Device? { device(speaker: false) }
+
+    /// 只在系统报告内置扬声器时开放外放，未知设备保持禁用。
+    func device(speaker: Bool) -> Device? {
         guard let id = number(system, kAudioHardwarePropertyDefaultOutputDevice), id != kAudioObjectUnknown,
               number(id, kAudioDevicePropertyDeviceIsAlive) == 1,
               let kind = number(id, kAudioDevicePropertyTransportType),
@@ -44,6 +47,12 @@ final class MacOutput {
               let name = string(id, kAudioObjectPropertyName), !name.isEmpty else { return nil }
         let wired = kind == kAudioDeviceTransportTypeBuiltIn &&
             number(id, kAudioDevicePropertyJackIsConnected, scope: kAudioDevicePropertyScopeOutput) == 1
+        if speaker {
+            let source = number(id, kAudioDevicePropertyDataSource, scope: kAudioDevicePropertyScopeOutput)
+            guard kind == kAudioDeviceTransportTypeBuiltIn, !wired,
+                  source == 0x6973706B || uid == "BuiltInSpeakerDevice" else { return nil }
+            return Device(uid: uid, name: name, wired: false)
+        }
         guard wired || [kAudioDeviceTransportTypeBluetooth, kAudioDeviceTransportTypeBluetoothLE,
                         kAudioDeviceTransportTypeUSB].contains(kind) else { return nil }
         return Device(uid: uid, name: name, wired: wired)

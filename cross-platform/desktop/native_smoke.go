@@ -26,7 +26,13 @@ func desktopSmoke(d *Desktop, resources, report string) {
 	d.window.ShowInactive()
 	for _, page := range pages {
 		frame := make(chan struct{})
-		d.window.Update(func() { d.view.page = page; d.view.afterRender = func() { close(frame) } })
+		// 现有四页截图使用仅耳机模式，不播放声音。
+		d.window.Update(func() {
+			d.view.preferences.Output = "headphones"
+			d.view.choosingOutput = false
+			d.view.page = page
+			d.view.afterRender = func() { close(frame) }
+		})
 		<-frame
 		png, err := d.window.CapturePage()
 		if err != nil || len(png) < 1000 {

@@ -10,8 +10,8 @@ static class Program
     private static WaveStream? reader;
     private static LoopSource? loop;
     private static MMDevice? selected;
+    private static bool playingSpeaker;
     private static string selectedToken = "";
-    private static string confirmedToken = "", observedToken = "";
     private static DateTime previewEnd = DateTime.MaxValue;
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     private static string audioRoot = "", mediaRoot = "";
@@ -54,7 +54,8 @@ static class Program
     }
 
     record Route(bool Connected, bool Verified, string Name, string Token, bool RequiresConfirmation);
-    static Route CurrentRoute()
+    // 仅放行系统声明的耳机或扬声器端点，拒绝未知设备及手动绕过。
+    static Route CurrentRoute(bool speaker = false)
     {
         try
         {
@@ -62,13 +63,13 @@ static class Program
             using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
             if (device.State != DeviceState.Active) throw new InvalidOperationException("routeLost");
             var token = device.ID;
-            if (token != observedToken) { confirmedToken = ""; observedToken = token; }
             var form = -1;
             try { form = Convert.ToInt32(device.Properties[PropertyKeys.PKEY_AudioEndpoint_FormFactor].Value); } catch { }
             var headphones = form == 3 || form == 5;
-            return new Route(headphones || confirmedToken == token, headphones, device.FriendlyName, token, !headphones);
+            var allowed = speaker ? form == 1 : headphones;
+            return new Route(allowed, allowed, device.FriendlyName, token, false);
         }
-        catch { confirmedToken = ""; observedToken = ""; return new Route(false, false, "", "", false); }
+        catch { return new Route(false, false, "", "", false); }
     }
     static void Emit(object data)
     {
@@ -83,7 +84,10 @@ static class Program
     }
     static void Play(JsonElement data)
     {
-        Stop(); var route = CurrentRoute(); if (!route.Connected) throw new InvalidOperationException("routeLost");
+        Stop();
+        playingSpeaker = data.TryGetProperty("speaker", out var speaker) && speaker.ValueKind == JsonValueKind.True;
+        var route = CurrentRoute(playingSpeaker);
+        if (!route.Connected || data.GetProperty("token").GetString() != route.Token) throw new InvalidOperationException("routeLost");
         var sound = data.GetProperty("sound").GetString() ?? "";
         var custom = sound.StartsWith("custom:");
         using var enumerator = new MMDeviceEnumerator(); selected = enumerator.GetDevice(route.Token); selectedToken = route.Token;
@@ -94,20 +98,23 @@ static class Program
         loop.Volume = alarm && !preview ? 0 : (float)Math.Clamp(data.GetProperty("volume").GetDouble(), 0, 1);
         output = new WasapiOut(selected, AudioClientShareMode.Shared, true, 100);
         var current = output;
-        current.PlaybackStopped += (_, e) => { if (e.Exception != null) { Interlocked.Exchange(ref confirmedToken, ""); Emit(new { eventType = "routeLost" }); } };
-        current.Init(loop.ToWaveProvider()); current.Play();
+        current.PlaybackStopped += (_, e) => { if (e.Exception != null) { Emit(new { eventType = "routeLost" }); } };
+        current.Init(loop.ToWaveProvider());
+        var checkedRoute = CurrentRoute(playingSpeaker);
+        if (!checkedRoute.Connected || checkedRoute.Token != selectedToken) throw new InvalidOperationException("routeLost");
+        current.Play();
         previewEnd = preview ? DateTime.UtcNow.AddSeconds(Number(data, "previewSeconds", 4, 4)) : DateTime.MaxValue;
     }
     static void Check()
     {
         lock (Gate)
         {
-            var route = CurrentRoute();
+            var route = CurrentRoute(playingSpeaker);
             if (output == null) return;
             if (DateTime.UtcNow >= previewEnd) { Stop(); return; }
             if (!route.Connected || route.Token != selectedToken || selected?.State != DeviceState.Active)
             {
-                confirmedToken = ""; Stop(); Emit(new { eventType = "routeLost" });
+                Stop(); Emit(new { eventType = "routeLost" });
             }
         }
     }
@@ -115,7 +122,7 @@ static class Program
     {
         if (args.Length != 2) return 2;
         audioRoot = Path.GetFullPath(args[0]); mediaRoot = Path.GetFullPath(args[1]);
-        using var timer = new Timer(_ => { try { Check(); } catch { lock (Gate) { confirmedToken = ""; Stop(); Emit(new { eventType = "routeLost" }); } } }, null, 100, 100);
+        using var timer = new Timer(_ => { try { Check(); } catch { lock (Gate) { Stop(); Emit(new { eventType = "routeLost" }); } } }, null, 100, 100);
         string? line;
         while ((line = Console.ReadLine()) != null)
         {
@@ -128,13 +135,8 @@ static class Program
                 {
                     switch (data.GetProperty("action").GetString())
                     {
-                        case "route": result = CurrentRoute(); break;
-                        case "confirmRoute":
-                            var currentRoute = CurrentRoute();
-                            var requestedToken = data.GetProperty("token").GetString();
-                            if (string.IsNullOrEmpty(requestedToken) || requestedToken != currentRoute.Token) throw new InvalidOperationException("routeChanged");
-                            confirmedToken = currentRoute.Token;
-                            break;
+                        case "route": result = CurrentRoute(data.TryGetProperty("speaker", out var loud) && loud.ValueKind == JsonValueKind.True); break;
+                        case "confirmRoute": throw new InvalidOperationException("routeChanged");
                         case "inspect":
                             result = Inspect(data);
                             break;

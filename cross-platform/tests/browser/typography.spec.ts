@@ -31,7 +31,7 @@ for (const language of ['zh-Hans', 'zh-Hant', 'en', 'ja', 'ko', 'es']) {
     test(`${language} typography stays readable at mobile, tablet and desktop sizes${largeText ? ' with large text' : ''}`, async ({ page }, testInfo) => {
       test.setTimeout(60000);
       await page.addInitScript(({ language, largeText }) => {
-        localStorage.setItem('hushnest:preferences', JSON.stringify({ language, largeText, appearance: largeText ? 'dark' : 'light', duration: 43200 }));
+        localStorage.setItem('hushnest:preferences', JSON.stringify({ language, largeText, output: 'speaker', appearance: largeText ? 'dark' : 'light', duration: 43200 }));
         HTMLMediaElement.prototype.play = async function () {};
       }, { language, largeText });
       const localized = page.waitForResponse(response => response.url().endsWith(`/locales/${language}.json`) && response.ok());

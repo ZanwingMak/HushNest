@@ -27,7 +27,8 @@ export function useNest() {
   const [route, setRoute] = useState<Route>(unknownRoute);
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now()); const [ready, setReady] = useState(!nativeSessions);
-  const [exclusive, setExclusive] = useState(true);
+  const [exclusive, setExclusive] = useState(isAndroid || !navigator.locks);
+  const [otherTab, setOtherTab] = useState(false);
   const state = useRef({ session, preferences, records, route });
   state.current = { session, preferences, records, route };
   const engine = useRef<AudioEngine | null>(null);
@@ -47,14 +48,30 @@ export function useNest() {
     });
     return () => engine.current?.stop();
   }, []);
-  useEffect(() => { save('preferences', preferences); }, [preferences]);
+  useEffect(() => { if (exclusive) save('preferences', preferences); }, [preferences, exclusive]);
+  useEffect(() => {
+    engine.current?.allowSpeaker(exclusive && preferences.output === 'speaker');
+  }, [preferences.output, exclusive]);
+  useEffect(() => {
+    if (!isWeb) return;
+    /** 另一窗口撤销外放许可或清除数据后立即停止，禁止跨窗口自动开启外放。 */
+    function revoke(event: StorageEvent) {
+      if (event.key !== null && event.key !== 'hushnest:preferences') return;
+      if (normalizePreferences(loadJSON('preferences')).output === 'speaker') return;
+      engine.current?.allowSpeaker(false);
+      if (state.current.preferences.output === 'speaker') setPreferences({ ...state.current.preferences, output: 'headphones' });
+    }
+    window.addEventListener('storage', revoke);
+    return () => window.removeEventListener('storage', revoke);
+  }, []);
   // A browser lock prevents independent windows from overwriting one session or playing twice.
   useEffect(() => {
     if (isAndroid || !navigator.locks) return;
     let release: (() => void) | undefined; let disposed = false;
     void navigator.locks.request('hushnest-active-window', { ifAvailable: true }, async lock => {
       if (disposed) return;
-      if (!lock) { setExclusive(false); return; }
+      if (!lock) { setOtherTab(true); return; }
+      setExclusive(true);
       await new Promise<void>(resolve => { release = resolve; });
     });
     return () => { disposed = true; release?.(); };
@@ -97,7 +114,7 @@ export function useNest() {
   }, []);
   useEffect(() => {
     if (nativeSessions || !engine.current) return;
-    const active = session && ['resting', 'ringing'].includes(session.phase) && exclusive;
+    const active = preferences.output === 'speaker' && session && ['resting', 'ringing'].includes(session.phase) && exclusive;
     const key = active ? `${session.id}:${session.phase}:${session.phase === 'ringing' ? preferences.alarmSound : preferences.sleepSound}` : '';
     if (key === audioKey.current) return;
     audioKey.current = key;
@@ -107,7 +124,7 @@ export function useNest() {
       if (audioKey.current !== key) return;
       engine.current?.stop(); commit(block(state.current.session!, Date.now(), 'audioError')); setError('audioError');
     });
-  }, [session?.phase, session?.id, preferences.sleepSound, preferences.alarmSound, exclusive]);
+  }, [session?.phase, session?.id, preferences.sleepSound, preferences.alarmSound, preferences.output, exclusive]);
   useEffect(() => {
     if (nativeSessions) return;
     engine.current?.update(preferences, session?.phase === 'ringing', session ? (now - session.deadline) / 1000 : 15);
@@ -150,18 +167,39 @@ export function useNest() {
       else if (s && action === 'resume') commit(resume(s, Date.now()));
       else if (s && action === 'snooze') commit(snooze(s, Date.now(), p.snoozeMinutes));
       else if (s && action === 'stop') stopRecord(s, s.phase === 'ringing' || Date.now() >= s.deadline && s.pausedRemaining === null);
-    } catch (e) { setError(e instanceof Error && ['routeLost', 'otherTab'].includes(e.message) ? e.message : 'audioError'); }
+    } catch (e) {
+      const message = e instanceof Error ? e.message : '';
+      if (preferences.output === 'speaker' && message === 'routeLost') setError('请先在系统中选择扬声器。');
+      else setError(['routeLost', 'otherTab'].includes(message) ? message : 'audioError');
+    }
     finally { setBusy(false); }
   }
   /** 试听使用所选音量，并读取原生返回的试听状态以支持即时调音量。 */
   async function preview(sound: string, alarm = false) {
     if (session || busy || !exclusive) return;
+    if (isWeb && preferences.output !== 'speaker') { setError('网页版无法验证耳机，仅耳机模式下计时无声。'); return; }
     if (!isWeb && !route.connected) { setError('routeLost'); return; }
     setBusy(true); setError('');
     try {
-      if (nativeSessions) { await cacheDesktopSound(sound); ingest(await nativeController!.command({ action: 'preview', sound, alarm, volume: alarm ? preferences.alarmVolume : preferences.sleepVolume })); }
+      if (nativeSessions) { await cacheDesktopSound(sound); ingest(await nativeController!.command({ action: 'preview', preferences, sound, alarm, volume: alarm ? preferences.alarmVolume : preferences.sleepVolume })); }
       else await engine.current!.play(sound, alarm ? preferences.alarmVolume : preferences.sleepVolume, alarm, true);
     } catch { setError('audioError'); } finally { setBusy(false); }
+  }
+  /** 原生服务确认已停止试听后才保存选择，计时期间不迁移路由。 */
+  async function chooseOutput(output: 'headphones' | 'speaker') {
+    if (busy || !exclusive || !ready || state.current.session) return false;
+    setBusy(true);
+    setError('');
+    try {
+      engine.current?.stop();
+      if (isAndroid) ingest(await native.command({ action: 'output', routeToken: output }));
+      const next = { ...state.current.preferences, output };
+      if (isDesktop) ingest(await nativeController!.command({ action: 'volume', preferences: next }));
+      state.current.preferences = next;
+      setPreferences(next);
+      return true;
+    } catch { setError('audioError'); return false; }
+    finally { setBusy(false); }
   }
   async function checkRoute() {
     if (nativeSessions) ingest(await nativeController!.snapshot());
@@ -175,6 +213,6 @@ export function useNest() {
     const next = normalizePreferences({ ...state.current.preferences, ...patch }); state.current.preferences = next; setPreferences(next);
     if (nativeSessions && (session || nativePreview.current)) void nativeController!.command({ action: 'volume', preferences: next }).catch(() => setError('audioError'));
   }
-  return { preferences, updatePreferences, session, records, route, error: !exclusive ? 'otherTab' : error, setError,
+  return { preferences, chooseOutput, updatePreferences, session, records, route, error: otherTab ? 'otherTab' : error, setError,
     busy, ready, now, command, preview, checkRoute, clearRecords, exclusive };
 }

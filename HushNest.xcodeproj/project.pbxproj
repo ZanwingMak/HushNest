@@ -17,6 +17,7 @@
 		19D4D607DE645854205AE3E5 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F1A3672678A888B7C1AECD8 /* HistoryView.swift */; };
 		1F4AB1F0850B671B5E18FADF /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = 602B11B4E85471419E669091 /* Session.swift */; };
 		215EF47EB3F0D00C2594FFA8 /* pulse.wav in Resources */ = {isa = PBXBuildFile; fileRef = 9F48220F7849EACC190CE26E /* pulse.wav */; };
+		22FCA0B4A4A243BCC6F6C51E /* OutputChoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = E67BC75FE60FB613AF965752 /* OutputChoice.swift */; };
 		239C695C2731FA100ACCF9ED /* night.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 169D864B80D045A5B05A880A /* night.m4a */; };
 		2567894807597D565D3F6510 /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79DFC97E213A502D58AAE92B /* Localization.swift */; };
 		26A161853565A6FBBB00DE59 /* pulse.wav in Resources */ = {isa = PBXBuildFile; fileRef = 9F48220F7849EACC190CE26E /* pulse.wav */; };
@@ -45,6 +46,7 @@
 		5521C32BDCC57124FC5C9765 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB9C9561E37A17915DC53542 /* SettingsView.swift */; };
 		564504FA74AC417735BC394B /* SessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C5E78FC0FA3999BED11280E /* SessionTests.swift */; };
 		5B20089F79D8C5E825E7BB85 /* HeadphoneAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB7FC083FAA1FF6B3DABD0D /* HeadphoneAudio.swift */; };
+		5BA382CE34FA02776A5835EF /* OutputChoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = E67BC75FE60FB613AF965752 /* OutputChoice.swift */; };
 		622B58E5031EA70C82F5F195 /* HeadphoneAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB7FC083FAA1FF6B3DABD0D /* HeadphoneAudio.swift */; };
 		62D6003FBAFD11FF0151E250 /* fireplace.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 6F4F8555E1BA02D14E5DFE59 /* fireplace.m4a */; };
 		66698C9E64C0BDFF434A6FF7 /* forest.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 794CEE22489CFA52E84191EF /* forest.m4a */; };
@@ -173,6 +175,7 @@
 		D3DEACE88C79D54A68DE4923 /* orbit.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = orbit.wav; sourceTree = "<group>"; };
 		D61E3D42EADE735BB32146B6 /* bamboo.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = bamboo.wav; sourceTree = "<group>"; };
 		DDB5E92EDC2B7DE1805FC9EE /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		E67BC75FE60FB613AF965752 /* OutputChoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutputChoice.swift; sourceTree = "<group>"; };
 		E6A8FB9868CA065770C28A24 /* HushNestApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HushNestApp.swift; sourceTree = "<group>"; };
 		E731D60A8592B80479D15A2F /* HushNestTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = HushNestTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		EBF8A48BB268AA2C65D5A1BA /* HushNest.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HushNest.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -193,6 +196,7 @@
 				79DFC97E213A502D58AAE92B /* Localization.swift */,
 				BD9496FA4748B12BBCEADA71 /* MediaLibrary.swift */,
 				0012DBA836BBAACAB633949D /* MediaSheet.swift */,
+				E67BC75FE60FB613AF965752 /* OutputChoice.swift */,
 				BD39DB714B595AB9DDD770E8 /* RestStore.swift */,
 				C52300501992275C026E6850 /* RootView.swift */,
 				387DC4D6B42F810C3F3BEEEA /* RoutePicker.swift */,
@@ -516,6 +520,7 @@
 				DA7F4CAF2B7D64070F248BC5 /* MacOutput.swift in Sources */,
 				A889151D88ADD1A7591F8333 /* MediaLibrary.swift in Sources */,
 				9A35A74943301E473C3E26FF /* MediaSheet.swift in Sources */,
+				22FCA0B4A4A243BCC6F6C51E /* OutputChoice.swift in Sources */,
 				31CFF576B3592806F75FD7EB /* RestStore.swift in Sources */,
 				ECEE26BA6D48D16F87FEBD69 /* RootView.swift in Sources */,
 				07BE9812B8F14C40A586F250 /* Session.swift in Sources */,
@@ -536,6 +541,7 @@
 				2567894807597D565D3F6510 /* Localization.swift in Sources */,
 				0780A6ABC55FD5E9F9BDC01D /* MediaLibrary.swift in Sources */,
 				0347ADD81800FABB2DE0F3E8 /* MediaSheet.swift in Sources */,
+				5BA382CE34FA02776A5835EF /* OutputChoice.swift in Sources */,
 				A015D2EF3CBCC1F92DA6029A /* RestStore.swift in Sources */,
 				DD311AE10A84D22C7FA021BE /* RootView.swift in Sources */,
 				F21DB21F4848F56A5A250B17 /* RoutePicker.swift in Sources */,
@@ -688,7 +694,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = 2Q2LMV7BR6;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -857,7 +863,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = 2Q2LMV7BR6;
 				ENABLE_NS_ASSERTIONS = NO;

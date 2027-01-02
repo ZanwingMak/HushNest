@@ -8,6 +8,9 @@ final class RestStore: ObservableObject {
     @Published private(set) var session: RestSession?
     @Published private(set) var records: [RestRecord]
     @Published var theme: AppTheme { didSet { defaults.set(theme.rawValue, forKey: "theme") } }
+    @Published private(set) var output: AlarmOutput?
+    @Published private(set) var outputReady = false
+    var speaker: Bool { output == .speaker }
     @Published var errorMessage: String?
     @Published private(set) var routeName = L("尚未连接耳机")
     @Published private(set) var hasHeadphones = false
@@ -64,10 +67,12 @@ final class RestStore: ObservableObject {
             }
             restored.restingSince = nil
             restored.phase = .blocked
-            restored.reason = L("应用曾被关闭或系统结束，提醒未在后台继续。请确认耳机后手动恢复。")
+            restored.reason = defaults.string(forKey: "alarmOutput") == "speaker" ? L("应用恢复") : L("应用曾被关闭或系统结束，提醒未在后台继续。请确认耳机后手动恢复。")
             session = restored
             sessionPreferences = Self.decode(Preferences.self, key: "sessionPreferences", defaults: defaults) ?? loaded
         }
+        output = defaults.string(forKey: "alarmOutput").flatMap(AlarmOutput.init)
+        if speaker { (audio as? HeadphoneAudio)?.selectOutput(speaker: true) }
         refreshRoute()
         audio.onSafetyStop = { [weak self] reason, disconnected in self?.block(reason, disconnected: disconnected) }
         audio.onRouteUpdate = { [weak self] in self?.handleRouteUpdate() }
@@ -78,7 +83,19 @@ final class RestStore: ObservableObject {
         if notificationsEnabled { refreshNotifications() }
     }
 
-    /// 仅在耳机可用且无会话时启动，音频成功后才提交计时状态。
+    /// 结束试听及连接请求后才保存模式，休息、暂停和中断期间均锁定。
+    func chooseOutput(_ choice: AlarmOutput) {
+        guard session == nil else { return }
+        cancelConnectionAttempt()
+        stopPreview()
+        connectionMessage = nil
+        (audio as? HeadphoneAudio)?.selectOutput(speaker: choice == .speaker)
+        output = choice
+        defaults.set(choice.rawValue, forKey: "alarmOutput")
+        reconnectHeadphones()
+    }
+
+    /// 音频成功后才提交计时状态。
     func start(duration: TimeInterval? = nil) {
         guard session == nil else { return }
         cancelConnectionAttempt()
@@ -103,6 +120,10 @@ final class RestStore: ObservableObject {
     func tick() {
         guard var current = session else { return }
         now = clock()
+        if [.resting, .ringing].contains(current.phase), let engine = audio as? HeadphoneAudio, !engine.outputReady {
+            block(L("输出已变化，声音已停止。"), disconnected: !speaker)
+            return
+        }
         let oldPhase = current.phase
         let shouldEnd = current.tick(at: now, repeatAlarm: (sessionPreferences ?? preferences).repeatAlarm)
         session = current
@@ -156,7 +177,7 @@ final class RestStore: ObservableObject {
             return true
         } catch {
             if automatically && interruptionRecovery != nil {
-                session?.reason = L("音频暂时无法恢复，将在耳机连接或返回应用时重试。也可确认耳机后手动继续。")
+                session?.reason = speaker ? L("请先在系统中选择扬声器。") : L("音频暂时无法恢复，将在耳机连接或返回应用时重试。也可确认耳机后手动继续。")
                 persistSession()
             } else if !automatically { errorMessage = error.localizedDescription }
         }
@@ -245,7 +266,7 @@ final class RestStore: ObservableObject {
             guard interruptionRecovery != nil, session?.phase == .blocked else { return }
             guard shouldResume else {
                 cancelInterruptionRecovery()
-                session?.reason = L("系统尚未允许恢复音频。计时未重置，请确认耳机后手动继续；已到点时将立即响铃。")
+                session?.reason = speaker ? L("请先在系统中选择扬声器。") : L("系统尚未允许恢复音频。计时未重置，请确认耳机后手动继续；已到点时将立即响铃。")
                 persistSession()
                 return
             }
@@ -311,6 +332,7 @@ final class RestStore: ObservableObject {
     func refreshRoute() {
         routeName = audio.routeName
         hasHeadphones = audio.isHeadphoneConnected
+        outputReady = (audio as? HeadphoneAudio)?.outputReady ?? hasHeadphones
     }
 
     /// 在用户操作后无声激活路由，并等待蓝牙路由通知刷新界面。
@@ -326,7 +348,7 @@ final class RestStore: ObservableObject {
 
     /// 最多十二秒尝试系统自动切换，只有真实耳机路由才允许播放确认音。
     func attemptHeadphoneConnection(timeout: TimeInterval = 12, confirmationDuration: TimeInterval = 2) {
-        guard session == nil, !isConnecting else { return }
+        guard !speaker, session == nil, !isConnecting else { return }
         stopPreview()
         let id = UUID()
         connectionAttemptID = id
@@ -396,7 +418,7 @@ final class RestStore: ObservableObject {
     private func handleRouteUpdate() {
         refreshRoute()
         guard !isRecoveringAudio else { return }
-        if interruptionRecovery == .ready && hasHeadphones { recoverInterruptedSession() }
+        if interruptionRecovery == .ready && outputReady { recoverInterruptedSession() }
         if resumeAlarmOnReconnect && hasHeadphones {
             if canResumeAlarm { resume() }
             else { resumeAlarmOnReconnect = false }
@@ -411,8 +433,8 @@ final class RestStore: ObservableObject {
             interruptionRecovery = .ready
             recoverInterruptedSession()
         }
-        if let current = session, [.resting, .ringing].contains(current.phase), !hasHeadphones {
-            block(L("当前没有可用耳机，声音已停止。连接后请手动继续。"), disconnected: true)
+        if let current = session, [.resting, .ringing].contains(current.phase), !outputReady {
+            block(L("输出已变化，声音已停止。"), disconnected: !speaker)
         }
         if resumeAlarmOnReconnect && hasHeadphones {
             if canResumeAlarm { resume() }

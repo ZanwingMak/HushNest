@@ -8,6 +8,7 @@ import (
 )
 
 type Preferences struct {
+	Output        string  `json:"output,omitempty"`
 	Duration      int     `json:"duration"`
 	SleepSound    string  `json:"sleepSound"`
 	AlarmSound    string  `json:"alarmSound"`
